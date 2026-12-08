@@ -1,0 +1,1838 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#16325c">
+  <title>รายวิชาการออกแบบและเทคโนโลยี 2 (ว32182) | โรงเรียนบางสวรรค์วิทยาคม</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --navy: #16325c;
+      --navy-dark: #0f2444;
+      --navy-soft: #edf2f9;
+      --gold: #c9972c;
+      --paper: #f4f6f9;
+      --card-bg: #ffffff;
+      --border: #d8e0eb;
+      --ink: #1e293b;
+      --muted: #5b677a;
+      --ok: #15803d;
+      --warn: #b45309;
+      --danger: #b91c1c;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      background: var(--paper);
+      font-family: 'Sarabun', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      color: var(--ink);
+      font-size: 16px;
+      line-height: 1.6;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+    }
+    input, select, textarea, button { font-size: 16px; }
+    /* Classic Header */
+    .classic-topbar {
+      background: var(--navy);
+      color: #fff;
+      border-bottom: 3px solid var(--gold);
+      position: sticky;
+      top: 0;
+      z-index: 1030;
+    }
+    .brand-emblem {
+      width: 38px; height: 38px;
+      border-radius: 8px;
+      background: rgba(255,255,255,0.12);
+      border: 1px solid rgba(201,151,44,0.7);
+      display: inline-flex; align-items: center; justify-content: center;
+      font-weight: 700; color: #f6d58e; font-size: 0.95rem; flex-shrink: 0;
+    }
+    /* Responsive Layout: Desktop Sidebar + Mobile Bottom Bar */
+    .app-shell { display: flex; min-height: calc(100vh - 61px); }
+    .classic-sidebar {
+      width: 244px; flex-shrink: 0;
+      background: var(--card-bg);
+      border-right: 1px solid var(--border);
+      padding: 18px 12px;
+      display: none;
+    }
+    @media (min-width: 992px) {
+      .classic-sidebar { display: flex; flex-direction: column; justify-content: space-between; position: sticky; top: 61px; height: calc(100vh - 61px); }
+    }
+    .side-btn {
+      display: flex; align-items: center; gap: 10px;
+      width: 100%; text-align: left; padding: 10px 14px;
+      border: 1px solid transparent; border-radius: 8px;
+      background: transparent; color: var(--ink); font-weight: 500;
+      margin-bottom: 4px; transition: all 0.15s; cursor: pointer;
+    }
+    .side-btn:hover { background: var(--navy-soft); color: var(--navy); }
+    .side-btn.active {
+      background: var(--navy-soft);
+      border-color: #bfd0ea;
+      color: var(--navy);
+      font-weight: 700;
+    }
+    .app-main {
+      flex: 1; min-width: 0;
+      padding: 18px 14px calc(86px + env(safe-area-inset-bottom, 0px));
+      max-width: 1060px;
+      margin: 0 auto;
+      width: 100%;
+    }
+    @media (min-width: 992px) {
+      .app-main { padding: 26px 30px 44px; }
+    }
+    .mobile-bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 1030;
+      background: var(--card-bg); border-top: 1px solid var(--border);
+      display: flex; justify-content: space-around;
+      padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px));
+      box-shadow: 0 -2px 10px rgba(15, 23, 42, 0.06);
+    }
+    @media (min-width: 992px) { .mobile-bottom-nav { display: none; } }
+    .mob-nav-btn {
+      flex: 1; border: none; background: transparent;
+      display: flex; flex-direction: column; align-items: center;
+      padding: 4px 2px; font-size: 0.74rem; color: var(--muted);
+      cursor: pointer; border-radius: 8px; min-height: 44px; justify-content: center;
+    }
+    .mob-nav-btn .ico { font-size: 1.15rem; line-height: 1.2; }
+    .mob-nav-btn.active { color: var(--navy); font-weight: 700; background: var(--navy-soft); }
+
+    /* Classic Cards & Stepper */
+    .c-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+    .c-card-header {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      background: #fafbfd;
+      border-radius: 10px 10px 0 0;
+      font-weight: 700;
+      color: var(--navy);
+    }
+    .btn-navy {
+      background: var(--navy); color: #fff; border: 1px solid var(--navy);
+      font-weight: 600; border-radius: 8px; min-height: 44px;
+    }
+    .btn-navy:hover { background: var(--navy-dark); color: #fff; }
+    .btn-outline-navy {
+      background: #fff; color: var(--navy); border: 1px solid #b8c7dc;
+      font-weight: 600; border-radius: 8px;
+    }
+    .btn-outline-navy:hover { background: var(--navy-soft); color: var(--navy); }
+    .step-bar {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+      margin-bottom: 20px;
+    }
+    .step-chip {
+      text-align: center; padding: 8px 6px; border-radius: 8px;
+      border: 1px solid var(--border); background: #fafbfd;
+      font-size: 0.82rem; font-weight: 600; color: var(--muted);
+    }
+    .step-chip.active {
+      background: var(--navy); color: #fff; border-color: var(--navy);
+    }
+    .step-chip.done {
+      background: #dcfce7; color: #166534; border-color: #bbf7d0;
+    }
+    .room-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+    }
+    @media (min-width: 576px) { .room-grid { grid-template-columns: repeat(4, 1fr); } }
+    .room-btn {
+      padding: 14px 8px; border-radius: 8px; border: 1.5px solid var(--border);
+      background: #fff; color: var(--ink); font-weight: 700; cursor: pointer;
+      transition: all 0.12s; min-height: 50px;
+    }
+    .room-btn:hover { border-color: var(--navy); background: var(--navy-soft); }
+    .room-btn.selected {
+      background: var(--navy); border-color: var(--navy); color: #fff;
+      box-shadow: 0 2px 8px rgba(22, 50, 92, 0.25);
+    }
+    .name-list-box {
+      max-height: 290px; overflow-y: auto; -webkit-overflow-scrolling: touch;
+      border: 1px solid var(--border); border-radius: 8px; background: #fff;
+    }
+    .name-row-btn {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      width: 100%; text-align: left; padding: 12px 14px;
+      border: none; border-bottom: 1px solid #eef2f7; background: #fff;
+      color: var(--ink); cursor: pointer; min-height: 46px;
+    }
+    .name-row-btn:last-child { border-bottom: none; }
+    .name-row-btn:hover { background: var(--navy-soft); }
+    .name-row-btn.selected {
+      background: #e3ecf8; color: var(--navy); font-weight: 700;
+    }
+
+    .pill-strip { display: flex; gap: 6px; overflow-x: auto; white-space: nowrap; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
+    .filter-pill {
+      border: 1px solid var(--border); background: #fff; color: var(--muted);
+      border-radius: 20px; padding: 6px 14px; font-size: 0.88rem; font-weight: 600; cursor: pointer;
+    }
+    .filter-pill.active { background: var(--navy); border-color: var(--navy); color: #fff; }
+    .badge-soft-ok { background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
+    .badge-soft-warn { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+    .badge-soft-danger { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+    .badge-soft-navy { background: var(--navy-soft); color: var(--navy); border: 1px solid #cbd9ed; }
+
+    /* Exam Focus UI */
+    .no-select { -webkit-user-select: none; -moz-user-select: none; user-select: none; }
+    .choice-btn {
+      display: block; width: 100%; text-align: left; padding: 13px 16px;
+      border: 1.5px solid var(--border); border-radius: 8px; background: #fff;
+      margin-bottom: 10px; transition: all 0.12s; cursor: pointer; color: var(--ink);
+    }
+    .choice-btn:hover { border-color: var(--navy); background: var(--navy-soft); }
+    .choice-btn.selected { border-color: var(--navy); background: #e3ecf8; font-weight: 700; }
+    .nav-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); gap: 6px; }
+    .nav-num {
+      border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px 0;
+      font-size: 0.9rem; background: #fff; text-align: center; cursor: pointer; font-weight: 600;
+    }
+    .nav-num.answered { background: var(--ok); color: #fff; border-color: var(--ok); }
+    .nav-num.current { outline: 2.5px solid var(--navy); }
+    .timer-pill { font-size: 1rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+    /* Overlay Modals */
+    .c-modal-backdrop {
+      position: fixed; inset: 0; z-index: 1060;
+      background: rgba(15, 23, 42, 0.55);
+      display: flex; align-items: center; justify-content: center;
+      padding: 14px;
+    }
+    .c-modal-box {
+      background: #fff; border-radius: 10px; border: 1px solid var(--border);
+      width: 100%; max-width: 760px; max-height: 90vh;
+      display: flex; flex-direction: column; overflow: hidden;
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.25);
+    }
+    .c-toast {
+      position: fixed; right: 16px; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); z-index: 1080;
+      padding: 10px 16px; border-radius: 8px; color: #fff; font-weight: 600;
+      font-size: 0.92rem; box-shadow: 0 6px 20px rgba(0,0,0,0.2); max-width: 90vw;
+    }
+    @media (min-width: 992px) { .c-toast { bottom: 24px; } }
+  </style>
+</head>
+<body>
+  <div id="root">
+    <div class="d-flex justify-content-center align-items-center" style="min-height:100vh;">
+      <div class="text-center text-muted">
+        <div class="spinner-border text-primary mb-2" role="status"></div>
+        <div class="fw-semibold">กำลังเชื่อมต่อระบบรายวิชา ว32182...</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbyUill1vtpULW3InPSpadRZRihrYcJcBl0KQUNMqL_WpZ4hnGZRC87klzEwrXNAQAlc/exec';
+    const SESSION_STORE_KEY = 'w32182_bsw_session_token';
+    const DISPLAY_LABELS = ['ก', 'ข', 'ค', 'ง'];
+
+    /**
+     * Universal Transport:
+     * - ถ้ารันบน GitHub Pages / ทุกเบราว์เซอร์ (Safari, Chrome หลายบัญชี, LINE, มือถือ) -> ใช้ fetch credentials:'omit' ปลอดปัญหา /u/1/ 100%
+     * - ถ้ารันใน Apps Script /exec โดยตรง -> ใช้ google.script.run.handleWebAction
+     */
+    function callServer(action, payload) {
+      return new Promise(function(resolve, reject) {
+        const hasGas = (typeof google !== 'undefined' && google && google.script && google.script.run);
+        if (hasGas) {
+          google.script.run
+            .withSuccessHandler(resolve)
+            .withFailureHandler(function(err) { reject(new Error((err && err.message) || String(err))); })
+            .handleWebAction(action, payload || {});
+          return;
+        }
+        fetch(GAS_API_URL, {
+          method: 'POST',
+          credentials: 'omit',
+          redirect: 'follow',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: action, payload: payload || {} })
+        })
+          .then(function(resp) {
+            if (!resp.ok) throw new Error('เซิร์ฟเวอร์ตอบกลับสถานะ HTTP ' + resp.status);
+            return resp.text();
+          })
+          .then(function(txt) {
+            try {
+              resolve(JSON.parse(txt));
+            } catch (parseErr) {
+              throw new Error('ไม่สามารถอ่านข้อมูลจากเซิร์ฟเวอร์ได้ กรุณาลองใหม่อีกครั้ง');
+            }
+          })
+          .catch(function(err) {
+            reject(new Error((err && err.message) || 'ไม่สามารถเชื่อมต่อเครือข่ายได้'));
+          });
+      });
+    }
+
+    const app = {
+      session: null,
+      boot: null,
+      teacherData: null,
+      teacherLoaded: false,
+      activeTab: 'home',
+      learnUnit: 'all',
+      learnType: 'all',
+      examFilter: 'all',
+      teacherSubTab: 'essays',
+      memberQuery: '',
+      memberRoomFilter: 'all',
+      // 3-Step Login State (1=ใส่รหัส -> 2=เลือกห้อง -> 3=เลือกชื่อ-สกุล | 'teacher'=โหมดครู)
+      loginStep: 1,
+      loginStudentId: '',
+      loginRooms: ['ม.5/1', 'ม.5/2', 'ม.5/3', 'ม.5/4', 'ม.5/5', 'ม.5/6', 'ม.5/7'],
+      loginSelectedRoom: '',
+      loginCandidates: [],
+      loginNameFilter: '',
+      loginSelectedName: '',
+      loginTeacherCode: 'T001',
+      loginError: '',
+      loginBusy: false,
+      // Overlays
+      readerItem: null,
+      readerFont: 16,
+      workModal: null,
+      pwdModal: null,
+      // Exam state
+      examSession: null,
+      examResult: null,
+      // Stealth Anti-Cheat state (silent to student)
+      examActive: false,
+      suppressAntiCheat: false,
+      switchCount: 0,
+      reshuffleCount: 0,
+      lastSwitchTs: 0,
+      lastResizeTs: 0,
+      initialViewport: { w: 0, h: 0 },
+      stealthBound: false,
+      toast: null
+    };
+
+    let timerInterval = null;
+
+    function esc(s) {
+      return String(s == null ? '' : s)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function showToast(msg, type) {
+      app.toast = { msg: msg, type: type || 'ok' };
+      render();
+      setTimeout(function() {
+        if (app.toast && app.toast.msg === msg) {
+          app.toast = null;
+          render();
+        }
+      }, 3000);
+    }
+
+    // =========================================================================
+    // 1. Auto-Restore Session on Load + 3-Step Student Login Flow
+    // =========================================================================
+    window.onload = function() {
+      let savedToken = '';
+      try { savedToken = localStorage.getItem(SESSION_STORE_KEY) || ''; } catch (e) {}
+      if (!savedToken) {
+        render();
+        return;
+      }
+      callServer('restoreSession', { token: savedToken })
+        .then(function(res) {
+          if (res && res.ok && res.session) {
+            app.session = res.session;
+            app.boot = res.bootstrap;
+            app.activeTab = res.session.role === 'TEACHER' ? 'teacher' : 'home';
+            if (res.session.role === 'TEACHER') fetchTeacherData();
+          } else {
+            try { localStorage.removeItem(SESSION_STORE_KEY); } catch (e) {}
+          }
+          render();
+        })
+        .catch(function() {
+          render();
+        });
+    };
+
+    function handleStep1Submit(e) {
+      e.preventDefault();
+      app.loginError = '';
+      const sid = (document.getElementById('step1StudentId').value || '').trim();
+      if (!sid) {
+        app.loginError = 'กรุณากรอกรหัสนักเรียน 5 หลัก';
+        render();
+        return;
+      }
+      app.loginStudentId = sid;
+      app.loginBusy = true;
+      render();
+
+      callServer('step1CheckStudentId', { studentId: sid })
+        .then(function(res) {
+          app.loginBusy = false;
+          if (!res || !res.ok) {
+            app.loginError = (res && res.message) || 'ไม่พบรหัสนักเรียนในระบบ';
+            render();
+            return;
+          }
+          if (res.isTeacher) {
+            app.loginTeacherCode = res.teacherCode || 'T001';
+            app.loginStep = 'teacher';
+            app.loginError = '';
+            render();
+            return;
+          }
+          app.loginStudentId = res.studentId;
+          app.loginRooms = res.rooms || ['ม.5/1', 'ม.5/2', 'ม.5/3', 'ม.5/4', 'ม.5/5', 'ม.5/6', 'ม.5/7'];
+          app.loginSelectedRoom = '';
+          app.loginStep = 2;
+          app.loginError = '';
+          render();
+        })
+        .catch(function(err) {
+          app.loginBusy = false;
+          app.loginError = err.message;
+          render();
+        });
+    }
+
+    function handleStep2Next() {
+      app.loginError = '';
+      if (!app.loginSelectedRoom) {
+        app.loginError = 'กรุณาคลิกเลือกห้องเรียนของตนเองก่อนกดถัดไป';
+        render();
+        return;
+      }
+      app.loginBusy = true;
+      render();
+
+      callServer('step2VerifyRoom', { studentId: app.loginStudentId, room: app.loginSelectedRoom })
+        .then(function(res) {
+          app.loginBusy = false;
+          if (!res || !res.ok) {
+            app.loginError = (res && res.message) || 'ห้องเรียนไม่ตรงกับรหัสนักเรียน';
+            render();
+            return;
+          }
+          app.loginCandidates = res.candidates || [];
+          app.loginNameFilter = '';
+          app.loginSelectedName = '';
+          app.loginStep = 3;
+          app.loginError = '';
+          render();
+        })
+        .catch(function(err) {
+          app.loginBusy = false;
+          app.loginError = err.message;
+          render();
+        });
+    }
+
+    function handleStep3Confirm() {
+      app.loginError = '';
+      if (!app.loginSelectedName) {
+        app.loginError = 'กรุณาคลิกเลือกชื่อ-นามสกุลของตนเองก่อนกดเข้าสู่ระบบ';
+        render();
+        return;
+      }
+      app.loginBusy = true;
+      render();
+
+      callServer('step3ConfirmLogin', {
+        studentId: app.loginStudentId,
+        room: app.loginSelectedRoom,
+        studentName: app.loginSelectedName
+      })
+        .then(function(res) {
+          app.loginBusy = false;
+          if (!res || !res.ok) {
+            app.loginError = (res && res.message) || 'ชื่อ-นามสกุลไม่ตรงกับรหัสนักเรียน';
+            render();
+            return;
+          }
+          completeLoginSuccess(res);
+        })
+        .catch(function(err) {
+          app.loginBusy = false;
+          app.loginError = err.message;
+          render();
+        });
+    }
+
+    function handleTeacherLoginSubmit(e) {
+      e.preventDefault();
+      app.loginError = '';
+      const code = (document.getElementById('teacherCodeInput').value || 'T001').trim();
+      const pass = (document.getElementById('teacherPassInput').value || '').trim();
+      if (!pass) {
+        app.loginError = 'กรุณากรอกรหัสผ่านครูผู้สอน';
+        render();
+        return;
+      }
+      app.loginBusy = true;
+      render();
+
+      callServer('teacherLogin', { teacherCode: code, passcode: pass })
+        .then(function(res) {
+          app.loginBusy = false;
+          if (!res || !res.ok) {
+            app.loginError = (res && res.message) || 'รหัสผ่านครูผู้สอนไม่ถูกต้อง';
+            render();
+            return;
+          }
+          completeLoginSuccess(res);
+        })
+        .catch(function(err) {
+          app.loginBusy = false;
+          app.loginError = err.message;
+          render();
+        });
+    }
+
+    function completeLoginSuccess(res) {
+      app.session = res.session;
+      app.boot = res.bootstrap;
+      app.loginStep = 1;
+      app.loginError = '';
+      app.activeTab = res.session.role === 'TEACHER' ? 'teacher' : 'home';
+      try { localStorage.setItem(SESSION_STORE_KEY, res.session.token); } catch (e) {}
+      if (res.session.role === 'TEACHER') fetchTeacherData();
+      showToast('ยินดีต้อนรับ ' + res.session.studentName);
+    }
+
+    function handleLogout() {
+      const tk = app.session ? app.session.token : '';
+      try { localStorage.removeItem(SESSION_STORE_KEY); } catch (e) {}
+      if (timerInterval) clearInterval(timerInterval);
+      app.examActive = false;
+      app.session = null;
+      app.boot = null;
+      app.teacherData = null;
+      app.teacherLoaded = false;
+      app.examSession = null;
+      app.examResult = null;
+      app.readerItem = null;
+      app.workModal = null;
+      app.loginStep = 1;
+      app.loginSelectedRoom = '';
+      app.loginSelectedName = '';
+      app.loginError = '';
+      if (tk) callServer('logoutSession', { token: tk }).catch(function() {});
+      render();
+    }
+
+    function saveProfileBio() {
+      const bio = (document.getElementById('bioInput').value || '').trim();
+      callServer('updateUserProfile', { token: app.session.token, bio: bio })
+        .then(function(res) {
+          if (res && res.ok) {
+            app.session.bio = bio;
+            showToast('บันทึกข้อมูลโปรไฟล์เรียบร้อยแล้ว');
+          } else {
+            showToast((res && res.message) || 'บันทึกไม่สำเร็จ', 'danger');
+          }
+        })
+        .catch(function(err) { showToast(err.message, 'danger'); });
+    }
+
+    function refreshBootstrap(silent) {
+      if (!app.session) return;
+      callServer('restoreSession', { token: app.session.token })
+        .then(function(res) {
+          if (res && res.ok) {
+            app.session = res.session;
+            app.boot = res.bootstrap;
+            if (!silent) showToast('อัปเดตข้อมูลล่าสุดแล้ว');
+            render();
+          }
+        })
+        .catch(function() {});
+    }
+
+    // =========================================================================
+    // 2. Learning Actions (ใบความรู้ / ใบกิจกรรม / ใบงาน)
+    // =========================================================================
+    function openKnowledgeReader(kid) {
+      app.readerItem = (app.boot.knowledge || []).find(k => k.id === kid) || null;
+      render();
+    }
+
+    function confirmKnowledgeRead(kid) {
+      callServer('markKnowledgeRead', { token: app.session.token, knowledgeId: kid })
+        .then(function(res) {
+          if (res && res.ok) {
+            if (!app.boot.readKnowledge.includes(kid)) app.boot.readKnowledge.push(kid);
+            app.readerItem = null;
+            showToast('บันทึกการอ่านใบความรู้เรียบร้อยแล้ว');
+          } else {
+            showToast((res && res.message) || 'บันทึกไม่สำเร็จ', 'danger');
+          }
+        })
+        .catch(function(err) { showToast(err.message, 'danger'); });
+    }
+
+    function openWorkModal(kind, itemId) {
+      const list = kind === 'ACTIVITY' ? app.boot.activities : app.boot.worksheets;
+      const item = list.find(x => x.id === itemId);
+      if (!item) return;
+      app.workModal = { kind: kind, item: item };
+      render();
+    }
+
+    function submitWorkForm(e) {
+      e.preventDefault();
+      if (!app.workModal) return;
+      const answerText = (document.getElementById('workAnswerText').value || '').trim();
+      const urlEl = document.getElementById('workAttachmentUrl');
+      const attachmentUrl = urlEl ? urlEl.value.trim() : '';
+      const btn = document.getElementById('workSubmitBtn');
+      if (!answerText && !attachmentUrl) {
+        showToast('กรุณาพิมพ์คำตอบหรือแนบลิงก์ชิ้นงานก่อนส่ง', 'warn');
+        return;
+      }
+      btn.disabled = true;
+      btn.textContent = 'กำลังบันทึกส่งงาน...';
+      callServer('submitLearningWork', {
+        token: app.session.token,
+        itemType: app.workModal.kind,
+        itemId: app.workModal.item.id,
+        answerText: answerText,
+        attachmentUrl: attachmentUrl
+      })
+        .then(function(res) {
+          if (!res || !res.ok) {
+            btn.disabled = false;
+            btn.textContent = 'บันทึกและส่งงาน';
+            showToast((res && res.message) || 'ส่งงานไม่สำเร็จ', 'danger');
+            return;
+          }
+          app.boot.learningSubs[app.workModal.item.id] = res.submission;
+          app.workModal = null;
+          showToast('ส่งงานเข้าสู่ระบบเรียบร้อยแล้ว');
+        })
+        .catch(function(err) {
+          btn.disabled = false;
+          btn.textContent = 'บันทึกและส่งงาน';
+          showToast('เกิดข้อผิดพลาด: ' + err.message, 'danger');
+        });
+    }
+
+    // =========================================================================
+    // 3. Dual-Mode Exam Engine (ปรนัย + เขียนตอบ + Stealth Anti-Cheat)
+    // =========================================================================
+    function shuffleInPlace(arr) {
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = arr[i];
+        arr[i] = arr[j];
+        arr[j] = tmp;
+      }
+      return arr;
+    }
+
+    function stealthReshuffleAll() {
+      if (!app.examActive || !app.examSession) return;
+      const qs = app.examSession.questions;
+      if (!qs || qs.length <= 1) return;
+      const prevQNo = qs[app.examSession.currentIndex] ? qs[app.examSession.currentIndex].qNo : null;
+
+      shuffleInPlace(qs);
+      if (prevQNo !== null && qs[app.examSession.currentIndex] && qs[app.examSession.currentIndex].qNo === prevQNo) {
+        const swapIdx = (app.examSession.currentIndex + 1 + Math.floor(Math.random() * (qs.length - 1))) % qs.length;
+        const tmp = qs[app.examSession.currentIndex];
+        qs[app.examSession.currentIndex] = qs[swapIdx];
+        qs[swapIdx] = tmp;
+      }
+
+      qs.forEach(q => {
+        if (!q.choices || q.choices.length < 2) return;
+        const before = q.choices.map(c => c.key).join('');
+        shuffleInPlace(q.choices);
+        if (q.choices.map(c => c.key).join('') === before) {
+          const t = q.choices[0]; q.choices[0] = q.choices[1]; q.choices[1] = t;
+        }
+      });
+
+      app.reshuffleCount++;
+      if (app.examSession.section === 'mcq') render();
+    }
+
+    function triggerStealthSwitch() {
+      if (!app.examActive || app.suppressAntiCheat) return;
+      const now = Date.now();
+      if (now - app.lastSwitchTs < 650) return;
+      app.lastSwitchTs = now;
+      app.switchCount++;
+      stealthReshuffleAll();
+    }
+
+    function bindStealthGuardsOnce() {
+      if (app.stealthBound) return;
+      app.stealthBound = true;
+
+      document.addEventListener('visibilitychange', function() {
+        if (document.hidden) triggerStealthSwitch();
+      });
+      window.addEventListener('blur', function() {
+        triggerStealthSwitch();
+      });
+      window.addEventListener('resize', function() {
+        if (!app.examActive || app.suppressAntiCheat) return;
+        const w = window.innerWidth || 0;
+        const h = window.innerHeight || 0;
+        if (!app.initialViewport.w || !app.initialViewport.h) {
+          app.initialViewport = { w: w, h: h };
+          return;
+        }
+        const isTyping = document.activeElement && document.activeElement.tagName === 'TEXTAREA';
+        const shrunkW = w < app.initialViewport.w * 0.80;
+        const shrunkH = !isTyping && h < app.initialViewport.h * 0.72;
+        if (shrunkW || shrunkH) {
+          const now = Date.now();
+          if (now - app.lastResizeTs >= 1200) {
+            app.lastResizeTs = now;
+            triggerStealthSwitch();
+          }
+        }
+      });
+      document.addEventListener('keydown', function(e) {
+        if (!app.examActive) return;
+        const key = (e.key || '').toLowerCase();
+        if ((e.ctrlKey || e.metaKey) && (key === 'c' || key === 'u' || key === 'p')) {
+          e.preventDefault();
+        }
+      });
+    }
+
+    function requestStartExam(examCode) {
+      const ex = (app.boot.exams || []).find(e => e.code === examCode);
+      if (!ex) return;
+      if (ex.hasPassword && app.session.role !== 'TEACHER') {
+        app.pwdModal = { exam: ex };
+        render();
+        return;
+      }
+      launchExam(examCode, '');
+    }
+
+    function launchExam(examCode, password) {
+      app.pwdModal = null;
+      showToast('กำลังเตรียมชุดข้อสอบ...', 'ok');
+      callServer('startExam', { token: app.session.token, examCode: examCode, password: password || '' })
+        .then(function(res) {
+          if (!res || !res.ok) {
+            showToast((res && res.message) || 'ไม่สามารถเริ่มทำข้อสอบได้', 'danger');
+            return;
+          }
+          const qs = res.questions || [];
+          shuffleInPlace(qs);
+          qs.forEach(q => { if (q.choices && q.choices.length > 1) shuffleInPlace(q.choices); });
+
+          let savedEssayDraft = {};
+          try {
+            savedEssayDraft = JSON.parse(localStorage.getItem('w32182_draft_' + examCode) || '{}');
+          } catch (e) {}
+
+          app.examSession = {
+            exam: res.exam,
+            section: qs.length > 0 ? 'mcq' : 'essay',
+            questions: qs,
+            essays: res.essays || [],
+            currentIndex: 0,
+            answers: {},
+            essayAnswers: savedEssayDraft,
+            startEpoch: Date.now(),
+            remainingSec: (res.exam.minutes || 20) * 60
+          };
+          app.examResult = null;
+          app.examActive = true;
+          app.suppressAntiCheat = false;
+          app.switchCount = 0;
+          app.reshuffleCount = 0;
+          app.lastSwitchTs = 0;
+          app.lastResizeTs = 0;
+          app.initialViewport = { w: window.innerWidth || 0, h: window.innerHeight || 0 };
+          bindStealthGuardsOnce();
+
+          if (timerInterval) clearInterval(timerInterval);
+          timerInterval = setInterval(function() {
+            if (!app.examSession) { clearInterval(timerInterval); return; }
+            app.examSession.remainingSec--;
+            const el = document.getElementById('liveTimerText');
+            if (el) {
+              const m = Math.floor(Math.max(0, app.examSession.remainingSec) / 60);
+              const s = Math.max(0, app.examSession.remainingSec) % 60;
+              el.textContent = '⏱ ' + String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+              if (app.examSession.remainingSec <= 120) el.className = 'badge bg-danger text-white px-3 py-2 timer-pill';
+            }
+            if (app.examSession.remainingSec <= 0) {
+              clearInterval(timerInterval);
+              confirmSubmitExam(true);
+            }
+          }, 1000);
+
+          render();
+        })
+        .catch(function(err) {
+          showToast('เริ่มทำข้อสอบไม่สำเร็จ: ' + err.message, 'danger');
+        });
+    }
+
+    function updateEssayDraft(essayNo, val) {
+      if (!app.examSession) return;
+      app.examSession.essayAnswers[String(essayNo)] = val;
+      const cnt = document.getElementById('essayCnt_' + essayNo);
+      if (cnt) cnt.textContent = val.length + ' ตัวอักษร';
+      try {
+        localStorage.setItem('w32182_draft_' + app.examSession.exam.code, JSON.stringify(app.examSession.essayAnswers));
+      } catch (e) {}
+    }
+
+    function confirmSubmitExam(isAuto) {
+      const es = app.examSession;
+      if (!es) return;
+      const mcqUnanswered = es.questions.length - Object.keys(es.answers).length;
+      const essayUnanswered = es.essays.filter(e => !(es.essayAnswers[String(e.essayNo)] || '').trim()).length;
+      if (!isAuto) {
+        let msg = 'ยืนยันการส่งข้อสอบชุดนี้ใช่หรือไม่?';
+        if (mcqUnanswered > 0 || essayUnanswered > 0) {
+          msg = 'ยังมีข้อที่ไม่ได้ตอบ (ปรนัย ' + mcqUnanswered + ' ข้อ, เขียนตอบ ' + essayUnanswered + ' ข้อ) ยืนยันส่งข้อสอบเลยหรือไม่?';
+        }
+        app.suppressAntiCheat = true;
+        const ok = confirm(msg);
+        if (!ok) {
+          setTimeout(function() { app.suppressAntiCheat = false; }, 350);
+          return;
+        }
+      }
+      app.examActive = false;
+      app.suppressAntiCheat = true;
+      if (timerInterval) clearInterval(timerInterval);
+
+      const submitBtn = document.getElementById('finalSubmitBtn');
+      if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'กำลังตรวจและบันทึกคะแนน...'; }
+
+      const elapsedSec = Math.round((Date.now() - es.startEpoch) / 1000);
+      callServer('submitExam', {
+        token: app.session.token,
+        examCode: es.exam.code,
+        answers: es.answers,
+        essayAnswers: es.essayAnswers,
+        elapsedSec: elapsedSec,
+        switchCount: app.switchCount,
+        reshuffleCount: app.reshuffleCount
+      })
+        .then(function(res) {
+          if (!res || !res.ok) {
+            app.examActive = true;
+            app.suppressAntiCheat = false;
+            if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = 'ส่งข้อสอบทั้งหมด'; }
+            showToast((res && res.message) || 'ส่งข้อสอบไม่สำเร็จ', 'danger');
+            return;
+          }
+          try { localStorage.removeItem('w32182_draft_' + es.exam.code); } catch (e) {}
+          app.examResult = { examName: es.exam.name, res: res };
+          app.examSession = null;
+          refreshBootstrap(true);
+          render();
+        })
+        .catch(function(err) {
+          app.examActive = true;
+          app.suppressAntiCheat = false;
+          if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = 'ส่งข้อสอบทั้งหมด'; }
+          showToast('ส่งข้อสอบไม่สำเร็จ: ' + err.message, 'danger');
+        });
+    }
+
+    // =========================================================================
+    // 4. Teacher Console Actions
+    // =========================================================================
+    function fetchTeacherData() {
+      if (!app.session || app.session.role !== 'TEACHER') return;
+      callServer('getTeacherConsoleData', { token: app.session.token })
+        .then(function(res) {
+          if (res && res.ok) {
+            app.teacherData = res;
+            app.teacherLoaded = true;
+            render();
+          }
+        })
+        .catch(function() {});
+    }
+
+    function toggleExamOpen(examCode, checked) {
+      callServer('teacherToggleExamOpen', { token: app.session.token, examCode: examCode, isOpen: checked })
+        .then(function(res) {
+          if (res && res.ok) {
+            const ex = (app.teacherData.exams || []).find(x => x.code === examCode);
+            if (ex) ex.isOpen = checked;
+            const bx = (app.boot.exams || []).find(x => x.code === examCode);
+            if (bx) bx.isOpen = checked;
+            showToast(examCode + ': ' + (checked ? 'เปิดสอบแล้ว' : 'ปิดสอบแล้ว'));
+          } else {
+            showToast((res && res.message) || 'อัปเดตไม่สำเร็จ', 'danger');
+          }
+        })
+        .catch(function(err) { showToast(err.message, 'danger'); });
+    }
+
+    function saveTeacherGrade(kind, rowId) {
+      const scEl = document.getElementById('gsc_' + rowId);
+      const fbEl = document.getElementById('gfb_' + rowId);
+      if (!scEl || scEl.value === '') { showToast('กรุณากรอกคะแนนก่อนบันทึก', 'warn'); return; }
+      const score = Number(scEl.value);
+      const feedback = fbEl ? fbEl.value.trim() : '';
+      callServer('teacherGradeSubmission', {
+        token: app.session.token, kind: kind, rowId: rowId, score: score, feedback: feedback
+      })
+        .then(function(res) {
+          if (res && res.ok) {
+            const list = kind === 'ESSAY' ? app.teacherData.essays : app.teacherData.works;
+            const item = list.find(x => x.id === rowId);
+            if (item) { item.score = score; item.status = 'ตรวจแล้ว'; item.feedback = feedback; }
+            showToast('บันทึกผลตรวจและข้อเสนอแนะลง Google Sheets แล้ว');
+          } else {
+            showToast((res && res.message) || 'บันทึกไม่สำเร็จ', 'danger');
+          }
+        })
+        .catch(function(err) { showToast(err.message, 'danger'); });
+    }
+
+    // =========================================================================
+    // 5. Classic 3-Step Login Screen (รหัส -> ยืนยันห้อง -> เลือกชื่อ-นามสกุล)
+    // =========================================================================
+    function renderLoginScreen() {
+      const st = app.loginStep;
+      const filteredNames = (app.loginCandidates || []).filter(c => {
+        const q = (app.loginNameFilter || '').trim().toLowerCase();
+        return !q || c.studentName.toLowerCase().includes(q) || String(c.number) === q;
+      });
+
+      return `
+        <div class="classic-topbar py-3 px-3">
+          <div class="container d-flex align-items-center gap-3" style="max-width:960px;">
+            <span class="brand-emblem">ว32</span>
+            <div>
+              <div class="fw-bold fs-6 lh-sm">รายวิชาการออกแบบและเทคโนโลยี 2 (ว32182)</div>
+              <div class="small opacity-75">ชั้นมัธยมศึกษาปีที่ 5 | โรงเรียนบางสวรรค์วิทยาคม</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="container py-4 py-sm-5 px-3" style="max-width:520px;">
+          <div class="c-card p-4 p-sm-5">
+            <h4 class="fw-bold mb-1" style="color:var(--navy);">เข้าสู่ห้องเรียนออนไลน์ ว32182</h4>
+            <p class="text-muted small mb-4">ไม่ต้องเชื่อมโยงบัญชี Google — ยืนยันตัวตน 3 ขั้นตอนแล้วระบบจำเซสชันให้อัตโนมัติ รองรับทุกเบราว์เซอร์และทุกอุปกรณ์</p>
+
+            ${st !== 'teacher' ? `
+              <div class="step-bar">
+                <div class="step-chip ${st === 1 ? 'active' : 'done'}">${st > 1 ? '✓ ' : '1. '}ใส่รหัส นร.</div>
+                <div class="step-chip ${st === 2 ? 'active' : (st > 2 ? 'done' : '')}">${st > 2 ? '✓ ' : '2. '}เลือกห้อง</div>
+                <div class="step-chip ${st === 3 ? 'active' : ''}">3. เลือกชื่อ</div>
+              </div>
+            ` : ''}
+
+            ${app.loginError ? `<div class="alert alert-danger py-2 px-3 small mb-3">${esc(app.loginError)}</div>` : ''}
+
+            ${st === 1 ? `
+              <form onsubmit="handleStep1Submit(event)">
+                <div class="mb-3">
+                  <label class="form-label fw-semibold">ขั้นที่ 1 : กรอกรหัสนักเรียน 5 หลัก</label>
+                  <input id="step1StudentId" type="text" inputmode="numeric" autocomplete="off"
+                    class="form-control form-control-lg text-center fw-bold" style="letter-spacing:2px;"
+                    value="${esc(app.loginStudentId)}" placeholder="เช่น 13509" required>
+                  <div class="form-text text-center">ใช้รหัสประจำตัวนักเรียน 5 หลักตามทะเบียนชั้น ม.5</div>
+                </div>
+                <div class="d-grid mt-4">
+                  <button type="submit" class="btn btn-navy btn-lg" ${app.loginBusy ? 'disabled' : ''}>
+                    ${app.loginBusy ? 'กำลังตรวจสอบรหัส...' : 'ลงชื่อเข้าใช้'}
+                  </button>
+                </div>
+              </form>
+              <div class="text-center mt-4 pt-3 border-top">
+                <button type="button" class="btn btn-link btn-sm text-decoration-none text-muted"
+                  onclick="app.loginStep='teacher'; app.loginError=''; render();">
+                  👨‍🏫 สำหรับครูผู้สอน : เข้าสู่ระบบโหมดครู
+                </button>
+              </div>
+            ` : ''}
+
+            ${st === 2 ? `
+              <div>
+                <div class="d-flex justify-content-between align-items-center p-2 px-3 rounded-2 border mb-3" style="background:var(--navy-soft);">
+                  <span class="small fw-bold" style="color:var(--navy);">รหัสนักเรียน: ${esc(app.loginStudentId)}</span>
+                  <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none"
+                    onclick="app.loginStep=1; app.loginError=''; render();">เปลี่ยนรหัส</button>
+                </div>
+                <label class="form-label fw-semibold mb-2">ขั้นที่ 2 : เลือกห้องเรียนของตนเอง</label>
+                <div class="room-grid mb-4">
+                  ${app.loginRooms.map(r => `
+                    <button type="button" class="room-btn ${app.loginSelectedRoom === r ? 'selected' : ''}"
+                      onclick="app.loginSelectedRoom='${r}'; app.loginError=''; render();">${esc(r)}</button>
+                  `).join('')}
+                </div>
+                <div class="d-flex gap-2">
+                  <button type="button" class="btn btn-outline-secondary px-3" onclick="app.loginStep=1; app.loginError=''; render();">← กลับ</button>
+                  <button type="button" class="btn btn-navy flex-fill" ${app.loginBusy ? 'disabled' : ''} onclick="handleStep2Next()">
+                    ${app.loginBusy ? 'กำลังตรวจสอบห้อง...' : 'ถัดไป →'}
+                  </button>
+                </div>
+              </div>
+            ` : ''}
+
+            ${st === 3 ? `
+              <div>
+                <div class="d-flex justify-content-between align-items-center p-2 px-3 rounded-2 border mb-3" style="background:var(--navy-soft);">
+                  <span class="small fw-bold" style="color:var(--navy);">รหัส ${esc(app.loginStudentId)} • ห้อง ${esc(app.loginSelectedRoom)}</span>
+                  <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none"
+                    onclick="app.loginStep=2; app.loginError=''; render();">เปลี่ยนห้อง</button>
+                </div>
+                <label class="form-label fw-semibold mb-2">ขั้นที่ 3 : เลือกชื่อ - นามสกุลของตนเอง</label>
+                <input type="text" class="form-control mb-2" value="${esc(app.loginNameFilter)}"
+                  placeholder="พิมพ์ชื่อหรือเลขที่เพื่อกรองด่วน..."
+                  oninput="app.loginNameFilter=this.value; render();">
+                <div class="name-list-box mb-3">
+                  ${filteredNames.length === 0 ? '<div class="p-3 text-center small text-muted">ไม่พบรายชื่อที่ค้นหา</div>' : filteredNames.map(c => {
+                    const sel = app.loginSelectedName === c.studentName;
+                    return `
+                      <button type="button" class="name-row-btn ${sel ? 'selected' : ''}"
+                        onclick="app.loginSelectedName='${esc(c.studentName).replace(/'/g, "\\'")}'; app.loginError=''; render();">
+                        <span><span class="text-muted me-2">เลขที่ ${c.number}</span>${esc(c.studentName)}</span>
+                        <span>${sel ? '✓' : ''}</span>
+                      </button>`;
+                  }).join('')}
+                </div>
+                <div class="d-flex gap-2">
+                  <button type="button" class="btn btn-outline-secondary px-3" onclick="app.loginStep=2; app.loginError=''; render();">← กลับ</button>
+                  <button type="button" class="btn btn-navy flex-fill" ${app.loginBusy ? 'disabled' : ''} onclick="handleStep3Confirm()">
+                    ${app.loginBusy ? 'กำลังเข้าสู่ระบบ...' : 'เข้าสู่ระบบ'}
+                  </button>
+                </div>
+              </div>
+            ` : ''}
+
+            ${st === 'teacher' ? `
+              <form onsubmit="handleTeacherLoginSubmit(event)">
+                <div class="p-2 px-3 rounded-2 border mb-3 small fw-bold" style="background:var(--navy-soft); color:var(--navy);">
+                  👨‍🏫 เข้าสู่ระบบโหมดครูผู้สอน (Teacher Console)
+                </div>
+                <div class="mb-3">
+                  <label class="form-label small fw-semibold">รหัสครูผู้สอน</label>
+                  <input id="teacherCodeInput" type="text" class="form-control" value="${esc(app.loginTeacherCode)}" required>
+                </div>
+                <div class="mb-4">
+                  <label class="form-label small fw-semibold">รหัสผ่านครูผู้สอน</label>
+                  <input id="teacherPassInput" type="password" class="form-control" placeholder="กรอกรหัสผ่านครู" required>
+                </div>
+                <div class="d-flex gap-2">
+                  <button type="button" class="btn btn-outline-secondary px-3" onclick="app.loginStep=1; app.loginError=''; render();">← กลับ</button>
+                  <button type="submit" class="btn btn-navy flex-fill" ${app.loginBusy ? 'disabled' : ''}>
+                    ${app.loginBusy ? 'กำลังตรวจสอบ...' : 'เข้าสู่โหมดครูผู้สอน'}
+                  </button>
+                </div>
+              </form>
+            ` : ''}
+
+            <div class="mt-4 pt-3 border-top text-center small text-muted">
+              ครูผู้สอน: นายธวัชชัย สังข์เทวฤทธิ์ (ครูชำนาญการ)<br>
+              โรงเรียนบางสวรรค์วิทยาคม
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderExamFocusView() {
+      const es = app.examSession;
+      const ex = es.exam;
+      const m = Math.floor(Math.max(0, es.remainingSec) / 60);
+      const s = Math.max(0, es.remainingSec) % 60;
+      const mcqDone = Object.keys(es.answers).length;
+      const essayDone = es.essays.filter(e => (es.essayAnswers[String(e.essayNo)] || '').trim().length > 0).length;
+      const curQ = es.questions[es.currentIndex];
+
+      return `
+        <div class="classic-topbar py-2 px-3">
+          <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2" style="max-width:1000px;">
+            <div class="min-w-0">
+              <div class="fw-bold small text-truncate">${esc(ex.name)}</div>
+              <div class="small opacity-75" style="font-size:0.78rem;">${esc(app.session.studentName)} (${esc(app.session.room)} เลขที่ ${app.session.number})</div>
+            </div>
+            <span id="liveTimerText" class="badge ${es.remainingSec <= 120 ? 'bg-danger text-white' : 'bg-warning text-dark'} px-3 py-2 timer-pill">
+              ⏱ ${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}
+            </span>
+          </div>
+        </div>
+
+        <div class="container py-4 px-3 no-select" style="max-width:1000px;" oncontextmenu="return false;" oncopy="return false;">
+          <div class="c-card p-3 mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div class="d-flex flex-wrap gap-2">
+              ${es.questions.length > 0 ? `
+                <button class="filter-pill ${es.section === 'mcq' ? 'active' : ''}" onclick="app.examSession.section='mcq'; render();">
+                  ตอนที่ 1 : แบบตัวเลือก (${mcqDone}/${es.questions.length} ข้อ)
+                </button>` : ''}
+              ${es.essays.length > 0 ? `
+                <button class="filter-pill ${es.section === 'essay' ? 'active' : ''}" onclick="app.examSession.section='essay'; render();">
+                  ตอนที่ 2 : แบบเขียนตอบ (${essayDone}/${es.essays.length} ข้อ)
+                </button>` : ''}
+            </div>
+            <button id="finalSubmitBtn" class="btn btn-success fw-bold px-4" onclick="confirmSubmitExam(false)">ส่งข้อสอบทั้งหมด</button>
+          </div>
+
+          ${es.section === 'mcq' && curQ ? `
+            <div class="row g-3">
+              <div class="col-lg-8">
+                <div class="c-card p-4">
+                  <div class="small text-muted mb-1">ข้อที่ ${es.currentIndex + 1} / ${es.questions.length} (แบบเลือกตอบ 4 ตัวเลือก)</div>
+                  <h5 class="fw-bold mb-4" style="line-height:1.6;">${esc(curQ.question)}</h5>
+                  <div>
+                    ${curQ.choices.map((ch, idx) => {
+                      const picked = es.answers[String(curQ.qNo)] === ch.key;
+                      return `
+                        <button type="button" class="choice-btn ${picked ? 'selected' : ''}"
+                          onclick="app.examSession.answers['${curQ.qNo}']='${ch.key}'; render();">
+                          <span class="fw-bold me-2" style="color:var(--navy);">${DISPLAY_LABELS[idx] || ch.key}.</span>${esc(ch.text)}
+                        </button>`;
+                    }).join('')}
+                  </div>
+                  <div class="d-flex justify-content-between mt-4 pt-3 border-top">
+                    <button class="btn btn-outline-secondary" ${es.currentIndex === 0 ? 'disabled' : ''} onclick="app.examSession.currentIndex--; render();">← ข้อก่อนหน้า</button>
+                    ${es.currentIndex < es.questions.length - 1
+                      ? `<button class="btn btn-navy" onclick="app.examSession.currentIndex++; render();">ข้อถัดไป →</button>`
+                      : (es.essays.length > 0
+                          ? `<button class="btn btn-navy" onclick="app.examSession.section='essay'; render();">ไปตอนที่ 2 (เขียนตอบ) →</button>`
+                          : `<button class="btn btn-success fw-bold" onclick="confirmSubmitExam(false)">ส่งข้อสอบ</button>`)
+                    }
+                  </div>
+                </div>
+              </div>
+              <div class="col-lg-4">
+                <div class="c-card p-3">
+                  <div class="fw-bold small mb-2 text-muted">แผนผังข้อสอบตอนที่ 1 (ตอบแล้ว ${mcqDone}/${es.questions.length})</div>
+                  <div class="nav-grid">
+                    ${es.questions.map((q, idx) => `
+                      <div class="nav-num ${es.answers[String(q.qNo)] ? 'answered' : ''} ${idx === es.currentIndex ? 'current' : ''}"
+                        onclick="app.examSession.currentIndex=${idx}; render();">${idx + 1}</div>
+                    `).join('')}
+                  </div>
+                </div>
+              </div>
+            </div>
+          ` : `
+            <div class="d-flex flex-column gap-3">
+              ${es.essays.map(e => {
+                const val = es.essayAnswers[String(e.essayNo)] || '';
+                return `
+                  <div class="c-card p-4">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                      <span class="badge badge-soft-navy px-3 py-2">ข้อสอบเขียนตอบ ข้อที่ ${e.essayNo}</span>
+                      <span class="small text-muted fw-semibold">คะแนนเต็ม ${e.maxScore} คะแนน (ครูตรวจประเมิน)</span>
+                    </div>
+                    <h6 class="fw-bold mb-3" style="line-height:1.65;">${esc(e.prompt)}</h6>
+                    ${e.rubric ? `<div class="p-2 px-3 rounded-2 border small text-muted mb-3" style="background:#fafbfd;"><strong>เกณฑ์การประเมิน:</strong> ${esc(e.rubric)}</div>` : ''}
+                    <textarea rows="5" class="form-control" style="user-select:text;"
+                      placeholder="พิมพ์คำตอบอธิบายและวิเคราะห์ด้วยภาษาของตนเองที่นี่..."
+                      onpaste="event.preventDefault();"
+                      oninput="updateEssayDraft(${e.essayNo}, this.value)">${esc(val)}</textarea>
+                    <div class="d-flex justify-content-between small text-muted mt-2">
+                      <span>ระบบบันทึกร่างในเครื่องอัตโนมัติ</span>
+                      <span id="essayCnt_${e.essayNo}">${val.length} ตัวอักษร</span>
+                    </div>
+                  </div>`;
+              }).join('')}
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    function renderExamResultView() {
+      const r = app.examResult.res;
+      return `
+        <div class="container py-5 px-3" style="max-width:600px;">
+          <div class="c-card p-4 p-sm-5 text-center">
+            <div class="fs-1 mb-2">✅</div>
+            <h4 class="fw-bold mb-1" style="color:var(--ok);">ส่งข้อสอบเรียบร้อยแล้ว</h4>
+            <p class="small text-muted mb-4">${esc(app.examResult.examName)}<br>${esc(app.session.studentName)} (${esc(app.session.room)} เลขที่ ${app.session.number})</p>
+            <div class="p-4 rounded-3 border mb-4" style="background:#fafbfd;">
+              ${r.showScore ? `
+                <div class="small text-muted">คะแนนส่วนปรนัย (ตรวจอัตโนมัติ)</div>
+                <div class="display-5 fw-bold my-1" style="color:var(--navy);">${r.earnedScore} / ${r.maxScore}</div>
+                <div class="small fw-semibold mb-2">ตอบถูก ${r.correctCount} จาก ${r.totalQuestions} ข้อ (ร้อยละ ${r.percent}%)</div>
+                <span class="badge ${r.percent >= 60 ? 'badge-soft-ok' : 'badge-soft-warn'} px-3 py-2">${esc(r.status)}</span>
+              ` : `<div class="fw-bold">ระบบบันทึกคำตอบเรียบร้อยแล้ว</div>`}
+              ${r.hasEssay ? `<div class="mt-3 pt-3 border-top small text-muted">✍️ <strong>ส่วนข้อสอบเขียนตอบ (เต็ม ${r.essayMax} คะแนน):</strong> ส่งเข้าระบบแล้ว สถานะ <span class="badge badge-soft-warn">รอครูตรวจประเมิน</span></div>` : ''}
+            </div>
+            <button class="btn btn-navy px-4" onclick="app.examResult=null; app.activeTab='grades'; render();">ดูสรุปคะแนนทั้งหมด</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderHomeTab() {
+      const b = app.boot;
+      const s = app.session;
+      const readCnt = (b.readKnowledge || []).length;
+      const actCnt = Object.values(b.learningSubs || {}).filter(x => x.type === 'ACTIVITY').length;
+      const wsCnt = Object.values(b.learningSubs || {}).filter(x => x.type === 'WORKSHEET').length;
+      const sumTotal = b.summaryRow ? b.summaryRow.total : '0';
+      const sumGrade = b.summaryRow ? b.summaryRow.grade : '-';
+
+      return `
+        <div class="c-card p-4 mb-4">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+              <div class="small fw-bold text-uppercase" style="color:var(--gold);">รายวิชาการออกแบบและเทคโนโลยี 2 (ว32182) • ภาคเรียนที่ 1/2569</div>
+              <h4 class="fw-bold mb-1 mt-1" style="color:var(--navy);">ยินดีต้อนรับ, ${esc(s.studentName)}</h4>
+              <div class="small text-muted">รหัส ${esc(s.studentId)} • ${esc(s.room)}${s.number ? ' เลขที่ ' + s.number : ''}</div>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+              <button class="btn btn-navy" onclick="app.activeTab='learn'; render();">📚 เข้าเรียนบทเรียน</button>
+              <button class="btn btn-outline-navy" onclick="app.activeTab='exams'; render();">🎯 ศูนย์การสอบ</button>
+            </div>
+          </div>
+
+          <div class="row g-3 mt-3">
+            <div class="col-6 col-md-3">
+              <div class="p-3 rounded-3 border" style="background:#fafbfd;">
+                <div class="small text-muted">📖 ใบความรู้</div>
+                <div class="fs-4 fw-bold" style="color:var(--navy);">${readCnt} <span class="fs-6 fw-normal text-muted">/ ${b.knowledge.length}</span></div>
+              </div>
+            </div>
+            <div class="col-6 col-md-3">
+              <div class="p-3 rounded-3 border" style="background:#fafbfd;">
+                <div class="small text-muted">🧩 ใบกิจกรรม</div>
+                <div class="fs-4 fw-bold" style="color:var(--navy);">${actCnt} <span class="fs-6 fw-normal text-muted">/ ${b.activities.length}</span></div>
+              </div>
+            </div>
+            <div class="col-6 col-md-3">
+              <div class="p-3 rounded-3 border" style="background:#fafbfd;">
+                <div class="small text-muted">📝 ใบงานที่ส่ง</div>
+                <div class="fs-4 fw-bold" style="color:var(--navy);">${wsCnt} <span class="fs-6 fw-normal text-muted">/ ${b.worksheets.length}</span></div>
+              </div>
+            </div>
+            <div class="col-6 col-md-3">
+              <div class="p-3 rounded-3 border" style="background:#fafbfd;">
+                <div class="small text-muted">📊 คะแนนรวม / เกรด</div>
+                <div class="fs-4 fw-bold" style="color:var(--ok);">${esc(sumTotal)} <span class="fs-6 fw-normal text-muted">(เกรด ${esc(sumGrade)})</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <h6 class="fw-bold mb-3" style="color:var(--navy);">โครงสร้างหน่วยการเรียนรู้ทั้ง 4 หน่วย (20 ชั่วโมง)</h6>
+        <div class="row g-3">
+          ${b.units.map(u => `
+            <div class="col-md-6">
+              <div class="c-card p-3 h-100 d-flex flex-column justify-content-between" style="cursor:pointer;"
+                onclick="app.learnUnit=${u.id}; app.activeTab='learn'; render();">
+                <div>
+                  <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="badge badge-soft-navy">หน่วยที่ ${u.id}</span>
+                    <span class="small text-muted">${esc(u.hours)}</span>
+                  </div>
+                  <div class="fw-bold mb-1" style="color:var(--navy);">${esc(u.title)}</div>
+                  <p class="small text-muted mb-2">${esc(u.desc)}</p>
+                </div>
+                <div class="small fw-semibold text-end pt-2 border-top" style="color:var(--navy);">เปิดสื่อและใบงานหน่วยที่ ${u.id} →</div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function renderLearnTab() {
+      const b = app.boot;
+      const uF = app.learnUnit;
+      const tF = app.learnType;
+      const ks = b.knowledge.filter(x => uF === 'all' || x.unit === uF);
+      const as = b.activities.filter(x => uF === 'all' || x.unit === uF);
+      const ws = b.worksheets.filter(x => uF === 'all' || x.unit === uF);
+
+      return `
+        <div class="mb-3">
+          <h4 class="fw-bold mb-1" style="color:var(--navy);">📚 บทเรียน ใบความรู้ ใบกิจกรรม และใบงาน</h4>
+          <div class="small text-muted">เลือกหน่วยการเรียนรู้และประเภทเอกสารที่ต้องการศึกษาหรือส่งงาน</div>
+        </div>
+
+        <div class="c-card p-3 mb-4">
+          <div class="pill-strip mb-2">
+            ${['all', 1, 2, 3, 4].map(u => `
+              <button class="filter-pill ${uF === u ? 'active' : ''}" onclick="app.learnUnit=${u === 'all' ? "'all'" : u}; render();">
+                ${u === 'all' ? 'ทุกหน่วย (1–4)' : 'หน่วยที่ ' + u}
+              </button>`).join('')}
+          </div>
+          <div class="pill-strip">
+            ${[
+              { id: 'all', label: 'ทั้งหมด' },
+              { id: 'knowledge', label: '📖 ใบความรู้ (' + ks.length + ')' },
+              { id: 'activity', label: '🧩 ใบกิจกรรม (' + as.length + ')' },
+              { id: 'worksheet', label: '📝 ใบงาน (' + ws.length + ')' }
+            ].map(t => `
+              <button class="filter-pill ${tF === t.id ? 'active' : ''}" onclick="app.learnType='${t.id}'; render();">${t.label}</button>
+            `).join('')}
+          </div>
+        </div>
+
+        ${(tF === 'all' || tF === 'knowledge') ? `
+          <h6 class="fw-bold mb-2" style="color:var(--navy);">📖 ใบความรู้ (${ks.length} เรื่อง)</h6>
+          <div class="row g-3 mb-4">
+            ${ks.map(k => {
+              const read = (b.readKnowledge || []).includes(k.id);
+              return `
+                <div class="col-md-6">
+                  <div class="c-card p-3 h-100 d-flex flex-column justify-content-between">
+                    <div>
+                      <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="small fw-semibold text-muted">หน่วย ${k.unit} • คาบ ${k.period} • ${k.readTime}</span>
+                        <span class="badge ${read ? 'badge-soft-ok' : 'badge-soft-navy'}">${read ? '✓ อ่านแล้ว' : 'ยังไม่อ่าน'}</span>
+                      </div>
+                      <div class="fw-bold mb-1">${esc(k.title)}</div>
+                      <p class="small text-muted mb-2">${esc(k.summary)}</p>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center pt-2 border-top">
+                      <a href="${esc(k.driveUrl)}" target="_blank" class="small text-decoration-none">ดาวน์โหลด .docx</a>
+                      <button class="btn btn-sm btn-navy" onclick="openKnowledgeReader('${k.id}')">เปิดอ่านบนเว็บ</button>
+                    </div>
+                  </div>
+                </div>`;
+            }).join('')}
+          </div>
+        ` : ''}
+
+        ${(tF === 'all' || tF === 'activity') ? `
+          <h6 class="fw-bold mb-2" style="color:#0f766e;">🧩 ใบกิจกรรมรายคาบ (${as.length} กิจกรรม)</h6>
+          <div class="row g-3 mb-4">
+            ${as.map(a => {
+              const sub = (b.learningSubs || {})[a.id];
+              return `
+                <div class="col-md-6">
+                  <div class="c-card p-3 h-100 d-flex flex-column justify-content-between">
+                    <div>
+                      <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="small fw-semibold text-muted">หน่วย ${a.unit} • คาบ ${a.period}</span>
+                        <span class="badge ${sub ? (sub.status === 'ตรวจแล้ว' ? 'badge-soft-ok' : 'badge-soft-warn') : 'badge-soft-navy'}">${sub ? sub.status : 'ยังไม่ส่ง'}</span>
+                      </div>
+                      <div class="fw-bold mb-1">${esc(a.title)}</div>
+                      <p class="small text-muted mb-2">${esc(a.prompt)}</p>
+                    </div>
+                    <div class="text-end pt-2 border-top">
+                      <button class="btn btn-sm btn-outline-navy" onclick="openWorkModal('ACTIVITY','${a.id}')">${sub ? 'ดูคำตอบ / ส่งแก้ไข' : 'ทำใบกิจกรรม'}</button>
+                    </div>
+                  </div>
+                </div>`;
+            }).join('')}
+          </div>
+        ` : ''}
+
+        ${(tF === 'all' || tF === 'worksheet') ? `
+          <h6 class="fw-bold mb-2" style="color:#b45309;">📝 ใบงานประจำหน่วย (${ws.length} ชิ้นงาน)</h6>
+          <div class="row g-3 mb-4">
+            ${ws.map(w => {
+              const sub = (b.learningSubs || {})[w.id];
+              const badgeCls = !sub ? 'badge-soft-navy' : (sub.status === 'ตรวจแล้ว' ? 'badge-soft-ok' : 'badge-soft-warn');
+              const badgeTxt = !sub ? 'ยังไม่ส่ง' : (sub.score !== null ? sub.score + '/' + w.maxScore + ' คะแนน' : sub.status);
+              return `
+                <div class="col-md-6">
+                  <div class="c-card p-3 h-100 d-flex flex-column justify-content-between">
+                    <div>
+                      <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="small fw-semibold text-muted">หน่วย ${w.unit} • กำหนด ${w.due} • ${w.maxScore} คะแนน</span>
+                        <span class="badge ${badgeCls}">${badgeTxt}</span>
+                      </div>
+                      <div class="fw-bold mb-1">${esc(w.title)}</div>
+                      <p class="small text-muted mb-2">${esc(w.desc)}</p>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center pt-2 border-top">
+                      <a href="${esc(w.driveUrl)}" target="_blank" class="small text-decoration-none">เปิดไฟล์ใบงาน</a>
+                      <button class="btn btn-sm btn-navy" onclick="openWorkModal('WORKSHEET','${w.id}')">${sub ? 'ดูสถานะ / ส่งใหม่' : 'ส่งใบงาน'}</button>
+                    </div>
+                  </div>
+                </div>`;
+            }).join('')}
+          </div>
+        ` : ''}
+      `;
+    }
+
+    function renderExamsTab() {
+      const b = app.boot;
+      const f = app.examFilter;
+      const list = (b.exams || []).filter(e => f === 'all' || e.category === f);
+      const catNames = { hourly: '⚡ ข้อสอบรายชั่วโมง', unit: '📘 ข้อสอบรายหน่วย', midterm: '📙 สอบกลางภาค', final: '📕 สอบปลายภาค' };
+
+      return `
+        <div class="mb-3">
+          <h4 class="fw-bold mb-1" style="color:var(--navy);">🎯 ศูนย์การสอบและการประเมินผล</h4>
+          <div class="small text-muted">ครบทั้งข้อสอบรายชั่วโมง รายหน่วย กลางภาค และปลายภาค — รองรับทั้งแบบตัวเลือกและแบบเขียนตอบ</div>
+        </div>
+
+        <div class="pill-strip mb-3">
+          ${[
+            { id: 'all', label: 'ทั้งหมด (' + b.exams.length + ')' },
+            { id: 'hourly', label: '⚡ รายชั่วโมง' },
+            { id: 'unit', label: '📘 รายหน่วย' },
+            { id: 'midterm', label: '📙 กลางภาค' },
+            { id: 'final', label: '📕 ปลายภาค' }
+          ].map(t => `<button class="filter-pill ${f === t.id ? 'active' : ''}" onclick="app.examFilter='${t.id}'; render();">${t.label}</button>`).join('')}
+        </div>
+
+        <div class="row g-3">
+          ${list.map(ex => {
+            const sc = (b.examScores || {})[ex.code];
+            const es = (b.essayResults || {})[ex.code];
+            const canEnter = ex.isOpen || app.session.role === 'TEACHER';
+            return `
+              <div class="col-md-6">
+                <div class="c-card p-3 h-100 d-flex flex-column justify-content-between">
+                  <div>
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                      <span class="badge badge-soft-navy">${catNames[ex.category] || ex.code}</span>
+                      <span class="badge ${ex.isOpen ? 'badge-soft-ok' : 'badge-soft-danger'}">${ex.isOpen ? 'เปิดสอบ' : 'ปิดสอบ'}</span>
+                    </div>
+                    <div class="fw-bold mb-2">${esc(ex.name)}</div>
+                    <div class="d-flex flex-wrap gap-2 small text-muted mb-3">
+                      <span>☑️ ตัวเลือก ${ex.qCount} ข้อ (${ex.maxScore} คะแนน)</span>
+                      ${ex.essayMax > 0 ? `<span>✍️ เขียนตอบ (${ex.essayMax} คะแนน)</span>` : ''}
+                      <span>⏱ ${ex.minutes} นาที</span>
+                    </div>
+                  </div>
+                  <div class="d-flex justify-content-between align-items-center pt-2 border-top">
+                    <div class="small">
+                      ${sc ? `<span class="fw-semibold" style="color:var(--ok);">ปรนัย ${sc.mcqScore}/${sc.mcqMax}</span>` : `<span class="text-muted">ยังไม่เข้าสอบ</span>`}
+                      ${es ? `<span class="ms-2 text-muted">• อัตนัย: ${es.allGraded ? es.totalScore + '/' + es.totalMax : 'รอตรวจ'}</span>` : ''}
+                    </div>
+                    <button class="btn btn-sm btn-navy" ${!canEnter ? 'disabled' : ''} onclick="requestStartExam('${ex.code}')">
+                      ${sc && !ex.allowRetake && app.session.role !== 'TEACHER' ? 'สอบแล้ว' : 'เข้าทำข้อสอบ →'}
+                    </button>
+                  </div>
+                </div>
+              </div>`;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function renderGradesTab() {
+      const b = app.boot;
+      const sum = b.summaryRow;
+      return `
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div>
+            <h4 class="fw-bold mb-1" style="color:var(--navy);">📊 ผลการเรียนและคะแนนสะสมของฉัน</h4>
+            <div class="small text-muted">อัปเดตตรงจากฐานข้อมูล Google Sheets ของรายวิชา ว32182</div>
+          </div>
+          <button class="btn btn-sm btn-outline-navy" onclick="refreshBootstrap(false)">↻ รีเฟรชคะแนน</button>
+        </div>
+
+        ${sum ? `
+          <div class="c-card p-3 mb-4">
+            <div class="row g-2 text-center">
+              <div class="col-4 col-md-2"><div class="small text-muted">หน่วย 1 (20)</div><div class="fw-bold fs-5">${esc(sum.u1 || '-')}</div></div>
+              <div class="col-4 col-md-2"><div class="small text-muted">หน่วย 2 (20)</div><div class="fw-bold fs-5">${esc(sum.u2 || '-')}</div></div>
+              <div class="col-4 col-md-2"><div class="small text-muted">หน่วย 3 (10)</div><div class="fw-bold fs-5">${esc(sum.u3 || '-')}</div></div>
+              <div class="col-4 col-md-2"><div class="small text-muted">หน่วย 4 (20)</div><div class="fw-bold fs-5">${esc(sum.u4 || '-')}</div></div>
+              <div class="col-4 col-md-2"><div class="small text-muted">กลาง/ปลาย (30)</div><div class="fw-bold fs-5">${esc(sum.mid || '-')} / ${esc(sum.fin || '-')}</div></div>
+              <div class="col-4 col-md-2"><div class="small text-muted">รวม (เกรด)</div><div class="fw-bold fs-5" style="color:var(--ok);">${esc(sum.total || '0')} (${esc(sum.grade || '-')})</div></div>
+            </div>
+          </div>
+        ` : ''}
+
+        <div class="c-card mb-4 overflow-hidden">
+          <div class="c-card-header">ผลการสอบรายชั่วโมง รายหน่วย กลางภาค และปลายภาค</div>
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 small">
+              <thead class="table-light">
+                <tr><th>ชุดข้อสอบ</th><th class="text-center">ปรนัย</th><th class="text-center">เขียนตอบ</th><th>ข้อเสนอแนะครู / สถานะ</th></tr>
+              </thead>
+              <tbody>
+                ${b.exams.map(ex => {
+                  const sc = (b.examScores || {})[ex.code];
+                  const es = (b.essayResults || {})[ex.code];
+                  const fbs = es ? es.items.map(i => i.feedback).filter(Boolean).join(' | ') : '';
+                  return `
+                    <tr>
+                      <td class="fw-semibold">${esc(ex.name)}</td>
+                      <td class="text-center">${sc ? `${sc.mcqScore}/${sc.mcqMax} (${sc.percent}%)` : '-'}</td>
+                      <td class="text-center">${es ? (es.allGraded ? `${es.totalScore}/${es.totalMax}` : '<span class="badge badge-soft-warn">รอครูตรวจ</span>') : '-'}</td>
+                      <td class="text-muted">${fbs ? esc(fbs) : (sc ? esc(sc.status) : 'ยังไม่เข้าสอบ')}</td>
+                    </tr>`;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="c-card overflow-hidden">
+          <div class="c-card-header">สถานะการส่งใบกิจกรรมและใบงาน</div>
+          <div class="p-3">
+            ${Object.keys(b.learningSubs || {}).length === 0 ? '<div class="small text-muted text-center py-3">ยังไม่มีรายการส่งใบกิจกรรมหรือใบงาน</div>' : `
+              <div class="list-group list-group-flush">
+                ${Object.values(b.learningSubs).map(sub => `
+                  <div class="list-group-item px-0 d-flex flex-wrap justify-content-between align-items-center gap-2 small">
+                    <div>
+                      <span class="badge badge-soft-navy me-1">${sub.type === 'ACTIVITY' ? 'ใบกิจกรรม' : 'ใบงาน'}</span>
+                      <strong>${esc(sub.title)}</strong>
+                      <div class="text-muted">ส่งเมื่อ ${esc(sub.at)}</div>
+                      ${sub.feedback ? `<div class="mt-1" style="color:var(--navy);">💬 ครูผู้สอน: ${esc(sub.feedback)}</div>` : ''}
+                    </div>
+                    <span class="badge ${sub.status === 'ตรวจแล้ว' ? 'badge-soft-ok' : 'badge-soft-warn'}">
+                      ${sub.score !== null ? sub.score + '/' + sub.maxScore + ' คะแนน' : esc(sub.status)}
+                    </span>
+                  </div>`).join('')}
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderProfileTab() {
+      const s = app.session;
+      return `
+        <div style="max-width:680px;">
+          <h4 class="fw-bold mb-3" style="color:var(--navy);">👤 ข้อมูลประจำตัวและสถานะการเข้าสู่ระบบ</h4>
+
+          <div class="c-card p-4 mb-3">
+            <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+              <div class="brand-emblem" style="width:56px;height:56px;font-size:1.3rem;background:var(--navy);color:#fff;">
+                ${esc((s.studentName || 'U').replace(/^(นาย|นางสาว|นาง)/, '').trim().slice(0, 2))}
+              </div>
+              <div>
+                <div class="fw-bold fs-5">${esc(s.studentName)}</div>
+                <div class="small text-muted">รหัสประจำตัว: ${esc(s.studentId)}</div>
+                <span class="badge badge-soft-ok mt-1">${s.role === 'TEACHER' ? 'ครูผู้สอน (Administrator)' : esc(s.room) + ' เลขที่ ' + s.number}</span>
+              </div>
+            </div>
+            <div class="mb-3 pt-3 border-top">
+              <label class="form-label small fw-semibold">คำแนะนำตัว / บทบาทในกลุ่มโครงงาน ว32182</label>
+              <textarea id="bioInput" rows="2" class="form-control" placeholder="เช่น สมาชิกกลุ่ม 3 ดูแลหน้าเว็บ Index.html และฐานข้อมูล">${esc(s.bio || '')}</textarea>
+            </div>
+            <button class="btn btn-navy btn-sm px-3" onclick="saveProfileBio()">บันทึกข้อมูล</button>
+          </div>
+
+          <div class="c-card p-4">
+            <div class="fw-bold mb-2" style="color:var(--navy);">🔐 สถานะเซสชันที่จดจำไว้บนอุปกรณ์นี้</div>
+            <div class="row g-2 small mb-3">
+              <div class="col-sm-6"><div class="p-2 px-3 rounded-2 border bg-light"><div class="text-muted">เข้าสู่ระบบเมื่อ</div><div class="fw-semibold">${esc(s.loginAt)}</div></div></div>
+              <div class="col-sm-6"><div class="p-2 px-3 rounded-2 border bg-light"><div class="text-muted">จำเซสชันอัตโนมัติถึง</div><div class="fw-semibold">${esc(s.expiresAt)} (180 วัน)</div></div></div>
+            </div>
+            <button class="btn btn-outline-danger btn-sm fw-semibold" onclick="handleLogout()">ออกจากระบบ (ล้างเซสชันบนอุปกรณ์นี้)</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderTeacherTab() {
+      if (!app.teacherLoaded || !app.teacherData) {
+        return `<div class="c-card p-5 text-center text-muted"><div class="spinner-border spinner-border-sm me-2"></div>กำลังโหลดข้อมูลโหมดครูผู้สอน...</div>`;
+      }
+      const td = app.teacherData;
+      const pendingEssays = td.essays.filter(x => x.status !== 'ตรวจแล้ว').length;
+      const pendingWorks = td.works.filter(x => x.status !== 'ตรวจแล้ว').length;
+      const q = (app.memberQuery || '').toLowerCase();
+      const filteredMembers = td.members.filter(m => {
+        const matchRoom = app.memberRoomFilter === 'all' || m.room === app.memberRoomFilter;
+        const matchQ = !q || m.studentName.toLowerCase().includes(q) || m.studentId.toLowerCase().includes(q);
+        return matchRoom && matchQ;
+      });
+
+      return `
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div>
+            <h4 class="fw-bold mb-1" style="color:var(--navy);">👨‍🏫 โหมดครูผู้สอน (Teacher Console)</h4>
+            <div class="small text-muted">เปิด–ปิดชุดสอบ • ตรวจข้อสอบเขียนตอบและใบงาน • ตรวจสอบรายงานสลับหน้าจอ • รายชื่อสมาชิก 225 คน</div>
+          </div>
+          <button class="btn btn-sm btn-outline-navy" onclick="fetchTeacherData()">↻ รีเฟรชข้อมูล</button>
+        </div>
+
+        <div class="pill-strip mb-3">
+          <button class="filter-pill ${app.teacherSubTab === 'essays' ? 'active' : ''}" onclick="app.teacherSubTab='essays'; render();">✍️ ตรวจเขียนตอบ (รอตรวจ ${pendingEssays})</button>
+          <button class="filter-pill ${app.teacherSubTab === 'works' ? 'active' : ''}" onclick="app.teacherSubTab='works'; render();">📝 ตรวจใบงาน/กิจกรรม (รอตรวจ ${pendingWorks})</button>
+          <button class="filter-pill ${app.teacherSubTab === 'exams' ? 'active' : ''}" onclick="app.teacherSubTab='exams'; render();">⚙️ เปิด-ปิดชุดข้อสอบ (${td.exams.length})</button>
+          <button class="filter-pill ${app.teacherSubTab === 'members' ? 'active' : ''}" onclick="app.teacherSubTab='members'; render();">👥 รายชื่อ (${td.members.length})</button>
+        </div>
+
+        ${app.teacherSubTab === 'essays' ? `
+          <div class="d-flex flex-column gap-3">
+            ${td.essays.length === 0 ? '<div class="c-card p-4 text-center text-muted small">ยังไม่มีนักเรียนส่งข้อสอบแบบเขียนตอบ</div>' : td.essays.map(item => `
+              <div class="c-card p-3">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2 small">
+                  <div>
+                    <span class="badge badge-soft-navy me-1">${esc(item.examCode)} ข้อ ${item.essayNo}</span>
+                    <strong>${esc(item.studentName)}</strong> (${esc(item.room)} • ${esc(item.studentId)})
+                  </div>
+                  <div class="d-flex align-items-center gap-2">
+                    ${item.switchCount > 0
+                      ? `<span class="badge badge-soft-danger">🛡️ สลับหน้าจอ ${item.switchCount} ครั้ง</span>`
+                      : `<span class="badge badge-soft-ok">สลับจอ 0 ครั้ง</span>`}
+                    <span class="badge ${item.status === 'ตรวจแล้ว' ? 'badge-soft-ok' : 'badge-soft-warn'}">${esc(item.status)}</span>
+                  </div>
+                </div>
+                <div class="small text-muted mb-2"><strong>โจทย์:</strong> ${esc(item.prompt)}</div>
+                <div class="p-2 px-3 rounded-2 border mb-3 small" style="background:#fafbfd; white-space:pre-wrap;">${esc(item.answer)}</div>
+                <div class="row g-2 align-items-center">
+                  <div class="col-5 col-sm-3"><input id="gsc_${item.id}" type="number" min="0" max="${item.maxScore}" step="0.5" value="${item.score !== null ? item.score : ''}" class="form-control form-control-sm" placeholder="คะแนน (/${item.maxScore})"></div>
+                  <div class="col-7 col-sm-6"><input id="gfb_${item.id}" type="text" value="${esc(item.feedback)}" class="form-control form-control-sm" placeholder="ข้อเสนอแนะถึงนักเรียน..."></div>
+                  <div class="col-12 col-sm-3 d-grid"><button class="btn btn-sm btn-success fw-semibold" onclick="saveTeacherGrade('ESSAY','${item.id}')">บันทึกผลตรวจ</button></div>
+                </div>
+              </div>`).join('')}
+          </div>
+        ` : ''}
+
+        ${app.teacherSubTab === 'works' ? `
+          <div class="d-flex flex-column gap-3">
+            ${td.works.length === 0 ? '<div class="c-card p-4 text-center text-muted small">ยังไม่มีนักเรียนส่งใบงานหรือใบกิจกรรม</div>' : td.works.map(item => `
+              <div class="c-card p-3">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2 small">
+                  <div>
+                    <span class="badge badge-soft-navy me-1">${item.type === 'ACTIVITY' ? 'ใบกิจกรรม' : 'ใบงาน'} ${esc(item.itemId)}</span>
+                    <strong>${esc(item.studentName)}</strong> (${esc(item.room)} • ${esc(item.studentId)})
+                  </div>
+                  <span class="badge ${item.status === 'ตรวจแล้ว' ? 'badge-soft-ok' : 'badge-soft-warn'}">${esc(item.status)}</span>
+                </div>
+                <div class="small fw-semibold mb-1">${esc(item.title)}</div>
+                <div class="p-2 px-3 rounded-2 border mb-2 small" style="background:#fafbfd; white-space:pre-wrap;">${esc(item.answer)}</div>
+                ${item.attachmentUrl ? `<div class="small mb-2">🔗 ลิงก์แนบ: <a href="${esc(item.attachmentUrl)}" target="_blank">${esc(item.attachmentUrl)}</a></div>` : ''}
+                <div class="row g-2 align-items-center">
+                  <div class="col-5 col-sm-3"><input id="gsc_${item.id}" type="number" min="0" max="${item.maxScore || 10}" step="0.5" value="${item.score !== null ? item.score : ''}" class="form-control form-control-sm" placeholder="คะแนน (/${item.maxScore || 1})"></div>
+                  <div class="col-7 col-sm-6"><input id="gfb_${item.id}" type="text" value="${esc(item.feedback)}" class="form-control form-control-sm" placeholder="ข้อเสนอแนะถึงนักเรียน..."></div>
+                  <div class="col-12 col-sm-3 d-grid"><button class="btn btn-sm btn-success fw-semibold" onclick="saveTeacherGrade('LEARNING','${item.id}')">บันทึกผลตรวจ</button></div>
+                </div>
+              </div>`).join('')}
+          </div>
+        ` : ''}
+
+        ${app.teacherSubTab === 'exams' ? `
+          <div class="c-card overflow-hidden">
+            <div class="c-card-header">ควบคุมการเปิด–ปิดชุดข้อสอบแบบเรียลไทม์</div>
+            <div class="list-group list-group-flush">
+              ${td.exams.map(ex => `
+                <div class="list-group-item d-flex justify-content-between align-items-center gap-3">
+                  <div>
+                    <div class="fw-semibold small">${esc(ex.code)} — ${esc(ex.name)}</div>
+                    <div class="small text-muted">ปรนัย ${ex.qCount} ข้อ (${ex.maxScore} คะแนน)${ex.essayMax > 0 ? ' + เขียนตอบ ' + ex.essayMax + ' คะแนน' : ''}</div>
+                  </div>
+                  <div class="form-check form-switch m-0">
+                    <input class="form-check-input" type="checkbox" ${ex.isOpen ? 'checked' : ''}
+                      onchange="toggleExamOpen('${ex.code}', this.checked)">
+                  </div>
+                </div>`).join('')}
+            </div>
+          </div>
+        ` : ''}
+
+        ${app.teacherSubTab === 'members' ? `
+          <div class="c-card p-3">
+            <div class="row g-2 mb-3">
+              <div class="col-sm-7"><input type="text" class="form-control form-control-sm" value="${esc(app.memberQuery)}" placeholder="ค้นหาชื่อ หรือรหัสนักเรียน..." oninput="app.memberQuery=this.value; render();"></div>
+              <div class="col-sm-5">
+                <select class="form-select form-select-sm" onchange="app.memberRoomFilter=this.value; render();">
+                  <option value="all">ทุกห้องเรียน (${td.members.length} คน)</option>
+                  ${['ม.5/1','ม.5/2','ม.5/3','ม.5/4','ม.5/5','ม.5/6','ม.5/7','ครูผู้สอน'].map(r => `<option value="${r}" ${app.memberRoomFilter === r ? 'selected' : ''}>${r}</option>`).join('')}
+                </select>
+              </div>
+            </div>
+            <div class="table-responsive" style="max-height:460px;">
+              <table class="table table-sm table-hover small mb-0">
+                <thead class="table-light sticky-top"><tr><th>ห้อง</th><th>เลขที่</th><th>รหัส</th><th>ชื่อ-นามสกุล</th><th>เข้าใช้ล่าสุด</th></tr></thead>
+                <tbody>
+                  ${filteredMembers.map(m => `
+                    <tr>
+                      <td>${esc(m.room)}</td><td>${m.number || '-'}</td><td class="font-monospace">${esc(m.studentId)}</td>
+                      <td class="fw-semibold">${esc(m.studentName)}</td>
+                      <td class="text-muted">${esc(m.lastLogin || 'ยังไม่เข้าใช้')}</td>
+                    </tr>`).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ` : ''}
+      `;
+    }
+
+    function renderOverlays() {
+      let html = '';
+      if (app.readerItem) {
+        const k = app.readerItem;
+        const read = (app.boot.readKnowledge || []).includes(k.id);
+        html += `
+          <div class="c-modal-backdrop" onclick="if(event.target===this){app.readerItem=null; render();}">
+            <div class="c-modal-box">
+              <div class="c-card-header d-flex justify-content-between align-items-center gap-2">
+                <span class="text-truncate">${esc(k.title)}</span>
+                <div class="d-flex gap-1 flex-shrink-0">
+                  <button class="btn btn-sm btn-outline-secondary" onclick="app.readerFont=Math.max(13,app.readerFont-1); render();">A-</button>
+                  <button class="btn btn-sm btn-outline-secondary" onclick="app.readerFont=Math.min(22,app.readerFont+1); render();">A+</button>
+                  <button class="btn btn-sm btn-outline-dark" onclick="app.readerItem=null; render();">✕</button>
+                </div>
+              </div>
+              <div class="p-4 overflow-auto" style="font-size:${app.readerFont}px; line-height:1.75;">
+                <div class="p-3 rounded-2 border mb-3" style="background:var(--navy-soft);"><strong>สาระสำคัญ:</strong> ${esc(k.summary)}</div>
+                ${k.sections.map(sec => `<h6 class="fw-bold mt-3" style="color:var(--navy);">${esc(sec.h)}</h6><p>${esc(sec.p)}</p>`).join('')}
+              </div>
+              <div class="p-3 border-top bg-light d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <a href="${esc(k.driveUrl)}" target="_blank" class="btn btn-sm btn-outline-navy">📄 เปิดไฟล์ต้นฉบับบน Google Drive</a>
+                <button class="btn btn-sm btn-success fw-bold" onclick="confirmKnowledgeRead('${k.id}')">${read ? '✓ อ่านจบแล้ว (ปิด)' : '✓ ทำเครื่องหมายว่าอ่านจบแล้ว'}</button>
+              </div>
+            </div>
+          </div>`;
+      }
+
+      if (app.workModal) {
+        const { kind, item } = app.workModal;
+        const existing = (app.boot.learningSubs || {})[item.id];
+        html += `
+          <div class="c-modal-backdrop" onclick="if(event.target===this){app.workModal=null; render();}">
+            <div class="c-modal-box" style="max-width:600px;">
+              <div class="c-card-header d-flex justify-content-between align-items-center">
+                <span>${esc(item.title)}</span>
+                <button class="btn btn-sm btn-outline-dark" onclick="app.workModal=null; render();">✕</button>
+              </div>
+              <form onsubmit="submitWorkForm(event)" class="p-4 overflow-auto">
+                <div class="p-3 rounded-2 border small text-muted mb-3" style="background:#fafbfd;">
+                  ${esc(kind === 'ACTIVITY' ? item.prompt : item.desc)}
+                </div>
+                <div class="mb-3">
+                  <label class="form-label small fw-semibold">คำตอบ / สรุปผลการปฏิบัติงาน</label>
+                  <textarea id="workAnswerText" rows="4" class="form-control" placeholder="พิมพ์คำตอบที่นี่...">${esc(existing ? existing.answerText : '')}</textarea>
+                </div>
+                ${kind === 'WORKSHEET' ? `
+                  <div class="mb-3">
+                    <label class="form-label small fw-semibold">แนบลิงก์ชิ้นงาน (Google Docs / Sheets / GAS Web App URL)</label>
+                    <input id="workAttachmentUrl" type="url" class="form-control" value="${esc(existing ? existing.attachmentUrl : '')}" placeholder="https://...">
+                  </div>` : ''}
+                ${existing && existing.feedback ? `<div class="alert alert-info py-2 small"><strong>💬 ข้อเสนอแนะครู:</strong> ${esc(existing.feedback)}</div>` : ''}
+                <div class="d-flex justify-content-end gap-2 pt-2 border-top">
+                  <button type="button" class="btn btn-outline-secondary btn-sm" onclick="app.workModal=null; render();">ยกเลิก</button>
+                  <button id="workSubmitBtn" type="submit" class="btn btn-navy btn-sm px-4">บันทึกและส่งงาน</button>
+                </div>
+              </form>
+            </div>
+          </div>`;
+      }
+
+      if (app.pwdModal) {
+        const ex = app.pwdModal.exam;
+        html += `
+          <div class="c-modal-backdrop" onclick="if(event.target===this){app.pwdModal=null; render();}">
+            <div class="c-modal-box" style="max-width:420px;">
+              <div class="c-card-header">กรอกรหัสผ่านเข้าสอบ</div>
+              <form onsubmit="event.preventDefault(); launchExam('${ex.code}', document.getElementById('modalExamPwd').value);" class="p-4">
+                <div class="small text-muted mb-3">${esc(ex.name)}</div>
+                <input id="modalExamPwd" type="password" class="form-control mb-3" required placeholder="รหัสผ่านที่ครูผู้สอนแจ้ง">
+                <div class="d-flex justify-content-end gap-2">
+                  <button type="button" class="btn btn-outline-secondary btn-sm" onclick="app.pwdModal=null; render();">ยกเลิก</button>
+                  <button type="submit" class="btn btn-navy btn-sm px-4">เริ่มทำข้อสอบ</button>
+                </div>
+              </form>
+            </div>
+          </div>`;
+      }
+
+      if (app.toast) {
+        const bg = app.toast.type === 'danger' ? '#b91c1c' : (app.toast.type === 'warn' ? '#b45309' : '#15803d');
+        html += `<div class="c-toast" style="background:${bg};">${esc(app.toast.msg)}</div>`;
+      }
+      return html;
+    }
+
+    function renderMainShell() {
+      const s = app.session;
+      const navItems = [
+        { id: 'home', icon: '🏠', label: 'หน้าหลัก' },
+        { id: 'learn', icon: '📚', label: 'บทเรียน & ใบงาน' },
+        { id: 'exams', icon: '🎯', label: 'แบบทดสอบ' },
+        { id: 'grades', icon: '📊', label: 'คะแนนของฉัน' },
+        { id: 'profile', icon: '👤', label: 'บัญชีผู้ใช้' }
+      ];
+      if (s.role === 'TEACHER') {
+        navItems.unshift({ id: 'teacher', icon: '👨‍🏫', label: 'โหมดครูผู้สอน' });
+      }
+
+      let content = '';
+      if (app.activeTab === 'home') content = renderHomeTab();
+      else if (app.activeTab === 'learn') content = renderLearnTab();
+      else if (app.activeTab === 'exams') content = renderExamsTab();
+      else if (app.activeTab === 'grades') content = renderGradesTab();
+      else if (app.activeTab === 'profile') content = renderProfileTab();
+      else if (app.activeTab === 'teacher') content = renderTeacherTab();
+
+      return `
+        <header class="classic-topbar py-2 px-3">
+          <div class="d-flex justify-content-between align-items-center gap-2">
+            <div class="d-flex align-items-center gap-2 min-w-0">
+              <span class="brand-emblem">ว32</span>
+              <div class="min-w-0">
+                <div class="fw-bold text-truncate" style="font-size:0.98rem;">รายวิชาการออกแบบและเทคโนโลยี 2 (ว32182)</div>
+                <div class="opacity-75 d-none d-sm-block" style="font-size:0.78rem;">โรงเรียนบางสวรรค์วิทยาคม | ชั้นมัธยมศึกษาปีที่ 5</div>
+              </div>
+            </div>
+            <button class="btn btn-sm text-white border border-light border-opacity-25 rounded-pill px-3 text-truncate" style="max-width:190px;background:rgba(255,255,255,0.1);"
+              onclick="app.activeTab='profile'; render();">
+              👤 ${esc(s.studentId)} • ${esc(s.room)}
+            </button>
+          </div>
+        </header>
+
+        <div class="app-shell">
+          <aside class="classic-sidebar">
+            <div>
+              <div class="small text-muted fw-bold px-2 mb-2">เมนูหลักรายวิชา</div>
+              ${navItems.map(n => `
+                <button class="side-btn ${app.activeTab === n.id ? 'active' : ''}"
+                  onclick="app.activeTab='${n.id}'; ${n.id === 'teacher' ? 'fetchTeacherData();' : ''} render();">
+                  <span>${n.icon}</span><span>${n.label}</span>
+                </button>`).join('')}
+            </div>
+            <div class="pt-3 border-top">
+              <div class="small fw-bold text-truncate">${esc(s.studentName)}</div>
+              <div class="small text-muted text-truncate mb-2">รหัส ${esc(s.studentId)} • ${esc(s.room)}</div>
+              <button class="btn btn-outline-secondary btn-sm w-100" onclick="handleLogout()">ออกจากระบบ</button>
+            </div>
+          </aside>
+
+          <main class="app-main">${content}</main>
+        </div>
+
+        <nav class="mobile-bottom-nav">
+          ${navItems.slice(0, 5).map(n => `
+            <button class="mob-nav-btn ${app.activeTab === n.id ? 'active' : ''}"
+              onclick="app.activeTab='${n.id}'; ${n.id === 'teacher' ? 'fetchTeacherData();' : ''} render();">
+              <span class="ico">${n.icon}</span>
+              <span>${n.label.split(' ')[0]}</span>
+            </button>`).join('')}
+        </nav>
+      `;
+    }
+
+    function render() {
+      const root = document.getElementById('root');
+      let view = '';
+      if (!app.session || !app.boot) {
+        view = renderLoginScreen();
+      } else if (app.examSession) {
+        view = renderExamFocusView();
+      } else if (app.examResult) {
+        view = renderExamResultView();
+      } else {
+        view = renderMainShell();
+      }
+      root.innerHTML = view + renderOverlays();
+    }
+  </script>
+</body>
+</html>
