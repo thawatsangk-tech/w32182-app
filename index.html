@@ -76,10 +76,11 @@
       display: inline-flex; align-items: center; justify-content: center;
       font-weight: 700; color: #fef08a; font-size: 0.95rem; flex-shrink: 0;
     }
+    .min-w-0 { min-width: 0 !important; }
     /* Responsive Layout: Frosted Glass Desktop Sidebar + Mobile Bottom Bar */
     .app-shell { display: flex; min-height: calc(100vh - 61px); }
     .classic-sidebar {
-      width: 244px; flex-shrink: 0;
+      width: 264px; flex-shrink: 0;
       background: rgba(255, 255, 255, 0.72);
       backdrop-filter: blur(16px) saturate(150%);
       -webkit-backdrop-filter: blur(16px) saturate(150%);
@@ -91,13 +92,21 @@
     @media (min-width: 992px) {
       .classic-sidebar { display: flex; flex-direction: column; justify-content: space-between; position: sticky; top: 61px; height: calc(100vh - 61px); }
     }
+    .side-group-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--muted);
+      padding: 8px 10px 4px;
+      letter-spacing: 0.3px;
+    }
     .side-btn {
-      display: flex; align-items: center; gap: 10px;
-      width: 100%; text-align: left; padding: 10px 14px;
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      width: 100%; text-align: left; padding: 9px 10px;
       border: 1px solid transparent; border-radius: 10px;
-      background: transparent; color: var(--ink); font-weight: 500;
+      background: transparent; color: var(--ink); font-weight: 500; font-size: 0.90rem;
       margin-bottom: 4px; transition: all 0.16s ease; cursor: pointer;
     }
+    .side-btn-main { display: flex; align-items: center; gap: 8px; min-width: 0; }
     .side-btn:hover { background: var(--navy-soft); color: var(--navy); }
     .side-btn.active {
       background: linear-gradient(95deg, rgba(16, 185, 129, 0.16) 0%, rgba(250, 204, 21, 0.20) 100%);
@@ -105,6 +114,27 @@
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75);
       color: var(--navy-dark);
       font-weight: 700;
+    }
+    .side-badge {
+      font-size: 0.72rem; padding: 2px 7px; border-radius: 999px; font-weight: 700; flex-shrink: 0; line-height: 1.25;
+    }
+    .side-badge.warn { background: #fef3c7; color: #b45309; border: 1px solid rgba(217, 119, 6, 0.35); }
+    .side-badge.soft { background: rgba(15, 92, 58, 0.10); color: var(--navy-dark); }
+    .side-mode-switch {
+      border: 1px solid rgba(202, 138, 4, 0.45);
+      background: linear-gradient(135deg, rgba(254, 249, 195, 0.65), rgba(209, 250, 229, 0.55));
+      color: var(--navy-dark);
+      font-weight: 700;
+      font-size: 0.84rem;
+      border-radius: 10px;
+      padding: 9px 12px;
+      width: 100%;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .side-mode-switch:hover {
+      border-color: var(--gold);
+      box-shadow: 0 4px 12px rgba(15, 92, 58, 0.12);
     }
     .app-main {
       flex: 1; min-width: 0;
@@ -132,11 +162,20 @@
       display: flex; flex-direction: column; align-items: center;
       padding: 4px 2px; font-size: 0.74rem; color: var(--muted);
       cursor: pointer; border-radius: 10px; min-height: 44px; justify-content: center;
+      position: relative;
     }
     .mob-nav-btn .ico { font-size: 1.15rem; line-height: 1.2; }
     .mob-nav-btn.active {
       color: var(--navy-dark); font-weight: 700;
       background: linear-gradient(135deg, rgba(16, 185, 129, 0.16) 0%, rgba(250, 204, 21, 0.22) 100%);
+    }
+    .mob-badge {
+      position: absolute; top: 2px; right: calc(50% - 20px);
+      min-width: 17px; height: 17px; padding: 0 4px;
+      border-radius: 999px; background: #d97706; color: #fff;
+      font-size: 0.66rem; font-weight: 700;
+      display: inline-flex; align-items: center; justify-content: center;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
     }
 
     /* Frosted Emerald-Gold Crystal Cards & Stepper */
@@ -424,39 +463,23 @@
       border-color: var(--gold);
       box-shadow: 0 10px 26px rgba(15, 92, 58, 0.12);
     }
-    .tc-nav-rail {
-      display: flex;
-      gap: 6px;
-      overflow-x: auto;
-      white-space: nowrap;
-      padding: 6px;
-      background: rgba(255, 255, 255, 0.72);
+    .tc-workspace-head {
+      background: rgba(255, 255, 255, 0.84);
       backdrop-filter: blur(14px);
-      border: 1px solid rgba(15, 92, 58, 0.14);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(15, 92, 58, 0.16);
+      border-left: 4px solid var(--navy);
       border-radius: 14px;
-      -webkit-overflow-scrolling: touch;
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+      padding: 12px 16px;
+      box-shadow: 0 6px 18px rgba(15, 92, 58, 0.06);
     }
-    .tc-nav-tab {
-      border: 1px solid transparent;
-      background: transparent;
-      color: var(--muted);
-      border-radius: 10px;
-      padding: 8px 13px;
-      font-size: 0.88rem;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.15s ease;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .tc-nav-tab:hover { background: var(--navy-soft); color: var(--navy-dark); }
-    .tc-nav-tab.active {
-      background: linear-gradient(135deg, #127046 0%, #0b4f31 100%);
-      color: #fef9c3;
-      border-color: var(--gold);
-      box-shadow: 0 3px 10px rgba(15, 92, 58, 0.22);
+    .student-preview-banner {
+      background: linear-gradient(95deg, rgba(254, 243, 199, 0.95) 0%, rgba(209, 250, 229, 0.92) 100%);
+      border: 1px solid rgba(202, 138, 4, 0.55);
+      border-radius: 12px;
+      padding: 10px 14px;
+      color: var(--navy-dark);
+      box-shadow: 0 4px 14px rgba(15, 92, 58, 0.08);
     }
     .tc-toolbar {
       background: rgba(255, 255, 255, 0.78);
@@ -578,6 +601,7 @@
       boot: null,
       teacherData: null,
       teacherLoaded: false,
+      viewMode: 'student',
       activeTab: 'home',
       learnUnit: 'all',
       learnType: 'all',
@@ -680,10 +704,12 @@
       callServer('restoreSession', { token: savedToken })
         .then(function(res) {
           if (res && res.ok && res.session) {
+            const isT = res.session.role === 'TEACHER';
             app.session = res.session;
             app.boot = res.bootstrap;
-            app.activeTab = res.session.role === 'TEACHER' ? 'teacher' : 'home';
-            if (res.session.role === 'TEACHER') fetchTeacherData();
+            app.viewMode = isT ? 'teacher' : 'student';
+            app.activeTab = isT ? 'teacher' : 'home';
+            if (isT) fetchTeacherData();
           } else {
             try { localStorage.removeItem(SESSION_STORE_KEY); } catch (e) {}
           }
@@ -830,13 +856,15 @@
     }
 
     function completeLoginSuccess(res) {
+      const isT = res.session && res.session.role === 'TEACHER';
       app.session = res.session;
       app.boot = res.bootstrap;
       app.loginStep = 1;
       app.loginError = '';
-      app.activeTab = res.session.role === 'TEACHER' ? 'teacher' : 'home';
+      app.viewMode = isT ? 'teacher' : 'student';
+      app.activeTab = isT ? 'teacher' : 'home';
       try { localStorage.setItem(SESSION_STORE_KEY, res.session.token); } catch (e) {}
-      if (res.session.role === 'TEACHER') fetchTeacherData();
+      if (isT) fetchTeacherData();
       showToast('ยินดีต้อนรับ ' + res.session.studentName);
     }
 
@@ -849,6 +877,9 @@
       app.boot = null;
       app.teacherData = null;
       app.teacherLoaded = false;
+      app.viewMode = 'student';
+      app.activeTab = 'home';
+      app.teacherSubTab = 'overview';
       app.examSession = null;
       app.examResult = null;
       app.readerItem = null;
@@ -860,6 +891,22 @@
       app.loginSelectedName = '';
       app.loginError = '';
       if (tk) callServer('logoutSession', { token: tk }).catch(function() {});
+      render();
+    }
+
+    function switchToTeacherMode(subTab) {
+      if (!app.session || app.session.role !== 'TEACHER') return;
+      app.viewMode = 'teacher';
+      app.activeTab = 'teacher';
+      if (subTab) app.teacherSubTab = subTab;
+      if (!app.teacherLoaded) fetchTeacherData();
+      render();
+    }
+
+    function switchToStudentPreview(targetTab) {
+      if (!app.session || app.session.role !== 'TEACHER') return;
+      app.viewMode = 'student';
+      app.activeTab = targetTab || 'home';
       render();
     }
 
@@ -2083,7 +2130,14 @@
                 </div>
               ` : ''}
             </div>
-            <button class="btn btn-navy px-4" onclick="app.examResult=null; app.activeTab='grades'; render();">ดูสรุปคะแนนทั้งหมด</button>
+            ${app.session && app.session.role === 'TEACHER' ? `
+              <div class="d-flex flex-wrap justify-content-center gap-2">
+                <button class="btn btn-navy px-4" onclick="app.examResult=null; switchToTeacherMode('assessments');">👨‍🏫 กลับสู่จัดการแบบทดสอบ (โหมดครู)</button>
+                <button class="btn btn-outline-navy px-3" onclick="app.examResult=null; switchToStudentPreview('grades');">👁️ ดูหน้าคะแนนมุมมองนักเรียน</button>
+              </div>
+            ` : `
+              <button class="btn btn-navy px-4" onclick="app.examResult=null; app.activeTab='grades'; render();">ดูสรุปคะแนนทั้งหมด</button>
+            `}
           </div>
         </div>
       `;
@@ -3099,9 +3153,10 @@
       }
 
       // ---------------------------------------------------------------------
-      // Workspace 6: ตั้งค่าระบบ & บำรุงรักษา
+      // Workspace 6: ตั้งค่าระบบ & บัญชีครูผู้สอน
       // ---------------------------------------------------------------------
       else if (app.teacherSubTab === 'settings') {
+        const s = app.session || {};
         const sheetUrl = 'https://docs.google.com/spreadsheets/d/' + encodeURIComponent(td.spreadsheetId || '1ynukNNbL-VNz2pf8kLTPiLGYpQYNlhL2ekQk5RTpqdQ') + '/edit';
         workspaceHtml = `
           <div class="row g-3">
@@ -3142,59 +3197,98 @@
                 </div>
               </div>
             </div>
+            <div class="col-12">
+              <div class="c-card p-4">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+                  <div>
+                    <h6 class="fw-bold mb-1" style="color:var(--navy);">👤 ข้อมูลบัญชีครูผู้สอนและเซสชันอุปกรณ์นี้</h6>
+                    <div class="small text-muted">${esc(s.studentName)} • รหัส ${esc(s.studentId)} • สถานะครูผู้สอน (Administrator)</div>
+                  </div>
+                  <button class="btn btn-outline-danger btn-sm fw-semibold" onclick="handleLogout()">ออกจากระบบ (ล้างเซสชันบนอุปกรณ์นี้)</button>
+                </div>
+                <div class="row g-3 align-items-end">
+                  <div class="col-md-6">
+                    <label class="form-label small fw-semibold">ข้อความแนะนำตัว / ช่องทางติดต่อครูผู้สอน</label>
+                    <textarea id="bioInput" rows="2" class="form-control form-control-sm" placeholder="เช่น ครูผู้สอนรายวิชา ว32182 ห้องปฏิบัติการคอมพิวเตอร์ 1">${esc(s.bio || '')}</textarea>
+                    <button class="btn btn-navy btn-sm mt-2 px-3" onclick="saveProfileBio()">บันทึกข้อมูลครูผู้สอน</button>
+                  </div>
+                  <div class="col-md-6">
+                    <div class="row g-2 small">
+                      <div class="col-sm-6"><div class="p-2 px-3 rounded-2 border bg-light"><div class="text-muted">เข้าสู่ระบบเมื่อ</div><div class="fw-semibold">${esc(s.loginAt || '-')}</div></div></div>
+                      <div class="col-sm-6"><div class="p-2 px-3 rounded-2 border bg-light"><div class="text-muted">จำเซสชันอัตโนมัติถึง</div><div class="fw-semibold">${esc(s.expiresAt || '-')} (180 วัน)</div></div></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         `;
       }
 
-      return `
-        <div class="tc-hero mb-3">
-          <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
-            <div>
-              <div class="small opacity-75 fw-semibold">BANG SAWAN WITTAYAKHOM • ว32182 TEACHER STUDIO</div>
-              <h4 class="fw-bold mb-1">👨‍🏫 ศูนย์ควบคุมและจัดการรายวิชา (Teacher Studio)</h4>
-              <div class="small opacity-75">จัดการบทเรียน • ใบงาน • แบบทดสอบ & คลังข้อสอบ • ตรวจงานความเร็วสูง • สมุดพกคะแนน 100</div>
-            </div>
-            <div class="d-flex flex-wrap gap-2">
-              <button class="btn btn-sm text-white border border-light border-opacity-50" style="background:rgba(255,255,255,0.14);" onclick="fetchTeacherData()">↻ รีเฟรช</button>
-              <a href="https://docs.google.com/spreadsheets/d/${encodeURIComponent(td.spreadsheetId || '1ynukNNbL-VNz2pf8kLTPiLGYpQYNlhL2ekQk5RTpqdQ')}/edit" target="_blank" rel="noopener" class="btn btn-sm btn-warning fw-bold text-dark">📊 Google Sheets ↗</a>
+      const sheetHref = 'https://docs.google.com/spreadsheets/d/' + encodeURIComponent(td.spreadsheetId || '1ynukNNbL-VNz2pf8kLTPiLGYpQYNlhL2ekQk5RTpqdQ') + '/edit';
+
+      if (app.teacherSubTab === 'overview') {
+        return `
+          <div class="tc-hero mb-3">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+              <div>
+                <div class="small opacity-75 fw-semibold">BANG SAWAN WITTAYAKHOM • ว32182 TEACHER STUDIO</div>
+                <h4 class="fw-bold mb-1">👨‍🏫 ศูนย์ควบคุมและจัดการรายวิชา (Teacher Studio)</h4>
+                <div class="small opacity-75">จัดการบทเรียน • ใบงาน • แบบทดสอบ & คลังข้อสอบ • ตรวจงานความเร็วสูง • สมุดพกคะแนน 100</div>
+              </div>
+              <div class="d-flex flex-wrap gap-2">
+                <button class="btn btn-sm text-white border border-light border-opacity-50" style="background:rgba(255,255,255,0.14);" onclick="fetchTeacherData()">↻ รีเฟรช</button>
+                <a href="${sheetHref}" target="_blank" rel="noopener" class="btn btn-sm btn-warning fw-bold text-dark">📊 Google Sheets ↗</a>
+              </div>
             </div>
           </div>
-        </div>
 
-        <div class="tc-kpi-grid mb-3">
-          <button type="button" class="tc-kpi-card" onclick="app.teacherSubTab='grading'; app.tcGradeKind='essays'; app.tcGradeStatus='pending'; render();">
-            <div class="small text-muted fw-semibold">✍️ เขียนตอบรอตรวจ/ยืนยัน</div>
-            <div class="fs-3 fw-bold" style="color:${pendingEssays > 0 ? 'var(--warn)' : 'var(--ok)'};">${pendingEssays}</div>
-            <div class="text-muted" style="font-size:0.75rem;">🤖 ตรวจอัตโนมัติรอยืนยัน ${autoPendingEssays} รายการ</div>
-          </button>
-          <button type="button" class="tc-kpi-card" onclick="app.teacherSubTab='grading'; app.tcGradeKind='works'; app.tcGradeStatus='pending'; render();">
-            <div class="small text-muted fw-semibold">📝 ใบงาน/กิจกรรมรอตรวจ</div>
-            <div class="fs-3 fw-bold" style="color:${pendingWorks > 0 ? 'var(--warn)' : 'var(--ok)'};">${pendingWorks}</div>
-            <div class="text-muted" style="font-size:0.75rem;">ส่งเข้ามาแล้วทั้งหมด ${allWorks.length} ชิ้น</div>
-          </button>
-          <button type="button" class="tc-kpi-card" onclick="app.teacherSubTab='assessments'; render();">
-            <div class="small text-muted fw-semibold">🎯 ชุดข้อสอบที่เปิดอยู่</div>
-            <div class="fs-3 fw-bold" style="color:var(--navy);">${openExamsCount} <span class="fs-6 fw-normal text-muted">/ ${allExams.length} ชุด</span></div>
-            <div class="text-muted" style="font-size:0.75rem;">คลังปรนัย ${allMcqs.length} • เขียนตอบ ${allEssayBank.length}</div>
-          </button>
-          <button type="button" class="tc-kpi-card" onclick="app.teacherSubTab='gradebook'; render();">
-            <div class="small text-muted fw-semibold">👥 นักเรียน & ค่าเฉลี่ยห้อง</div>
-            <div class="fs-3 fw-bold" style="color:var(--ok);">${activeStudents} <span class="fs-6 fw-normal text-muted">/ ${studentsOnly.length} คน</span></div>
-            <div class="text-muted" style="font-size:0.75rem;">เฉลี่ยรวม ${avgClassTotal} / 100 (${gradedTotals.length} คน)</div>
-          </button>
-        </div>
+          <div class="tc-kpi-grid mb-3">
+            <button type="button" class="tc-kpi-card" onclick="app.teacherSubTab='grading'; app.tcGradeKind='essays'; app.tcGradeStatus='pending'; render();">
+              <div class="small text-muted fw-semibold">✍️ เขียนตอบรอตรวจ/ยืนยัน</div>
+              <div class="fs-3 fw-bold" style="color:${pendingEssays > 0 ? 'var(--warn)' : 'var(--ok)'};">${pendingEssays}</div>
+              <div class="text-muted" style="font-size:0.75rem;">🤖 ตรวจอัตโนมัติรอยืนยัน ${autoPendingEssays} รายการ</div>
+            </button>
+            <button type="button" class="tc-kpi-card" onclick="app.teacherSubTab='grading'; app.tcGradeKind='works'; app.tcGradeStatus='pending'; render();">
+              <div class="small text-muted fw-semibold">📝 ใบงาน/กิจกรรมรอตรวจ</div>
+              <div class="fs-3 fw-bold" style="color:${pendingWorks > 0 ? 'var(--warn)' : 'var(--ok)'};">${pendingWorks}</div>
+              <div class="text-muted" style="font-size:0.75rem;">ส่งเข้ามาแล้วทั้งหมด ${allWorks.length} ชิ้น</div>
+            </button>
+            <button type="button" class="tc-kpi-card" onclick="app.teacherSubTab='assessments'; render();">
+              <div class="small text-muted fw-semibold">🎯 ชุดข้อสอบที่เปิดอยู่</div>
+              <div class="fs-3 fw-bold" style="color:var(--navy);">${openExamsCount} <span class="fs-6 fw-normal text-muted">/ ${allExams.length} ชุด</span></div>
+              <div class="text-muted" style="font-size:0.75rem;">คลังปรนัย ${allMcqs.length} • เขียนตอบ ${allEssayBank.length}</div>
+            </button>
+            <button type="button" class="tc-kpi-card" onclick="app.teacherSubTab='gradebook'; render();">
+              <div class="small text-muted fw-semibold">👥 นักเรียน & ค่าเฉลี่ยห้อง</div>
+              <div class="fs-3 fw-bold" style="color:var(--ok);">${activeStudents} <span class="fs-6 fw-normal text-muted">/ ${studentsOnly.length} คน</span></div>
+              <div class="text-muted" style="font-size:0.75rem;">เฉลี่ยรวม ${avgClassTotal} / 100 (${gradedTotals.length} คน)</div>
+            </button>
+          </div>
 
-        <div class="tc-nav-rail mb-3">
-          ${[
-            { id: 'overview', label: '📊 ภาพรวม & สถิติ' },
-            { id: 'grading', label: '✅ ตรวจงาน & ข้อเขียน' + (pendingTotal > 0 ? ' (' + pendingTotal + ')' : '') },
-            { id: 'curriculum', label: '📚 จัดการบทเรียน & ใบงาน' },
-            { id: 'assessments', label: '🎯 แบบทดสอบ & ข้อสอบ' },
-            { id: 'gradebook', label: '📈 สมุดพก & นักเรียน' },
-            { id: 'settings', label: '🛠️ ตั้งค่าระบบ' }
-          ].map(t => `
-            <button class="tc-nav-tab ${app.teacherSubTab === t.id ? 'active' : ''}" onclick="app.teacherSubTab='${t.id}'; render();">${t.label}</button>
-          `).join('')}
+          ${workspaceHtml}
+        `;
+      }
+
+      const wsMetaMap = {
+        grading: { title: '✅ ตรวจงาน & ข้อเขียน', sub: 'ตรวจให้คะแนนข้อสอบอัตนัย ใบงาน และใบกิจกรรมรายคาบ พร้อมระบบยืนยันผลแบบกลุ่ม' },
+        curriculum: { title: '📚 จัดการบทเรียน & ใบงาน', sub: 'เพิ่ม แก้ไข เปิด-ปิดเผยแพร่ ใบความรู้ ใบงาน ใบกิจกรรม และคำอธิบายหน่วยการเรียนรู้' },
+        assessments: { title: '🎯 แบบทดสอบ & คลังข้อสอบ', sub: 'ตั้งค่าชุดข้อสอบรายชั่วโมง/หน่วย/กลางภาค/ปลายภาค และจัดการคลังข้อสอบปรนัย-เขียนตอบ' },
+        gradebook: { title: '📈 สมุดพกคะแนน 100 & ทะเบียนนักเรียน', sub: 'ติดตามคะแนนรวม 100 รายบุคคล (ปรนัย 65 + เขียนตอบ 35) จัดการรายชื่อ และส่งออก CSV' },
+        settings: { title: '🛠️ ตั้งค่าระบบ & บัญชีครูผู้สอน', sub: 'เปลี่ยนรหัสผ่านโหมดครู ซ่อมแซมโครงสร้าง Google Sheets และจัดการเซสชันอุปกรณ์' }
+      };
+      const wsMeta = wsMetaMap[app.teacherSubTab] || wsMetaMap.grading;
+
+      return `
+        <div class="tc-workspace-head mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <div>
+            <h5 class="fw-bold mb-0" style="color:var(--navy-dark);">${wsMeta.title}</h5>
+            <div class="small text-muted mt-1">${wsMeta.sub}</div>
+          </div>
+          <div class="d-flex flex-wrap gap-2">
+            <button class="btn btn-sm btn-outline-navy" onclick="fetchTeacherData()">↻ รีเฟรช</button>
+            <a href="${sheetHref}" target="_blank" rel="noopener" class="btn btn-sm btn-warning fw-bold text-dark">📊 Google Sheets ↗</a>
+          </div>
         </div>
 
         ${workspaceHtml}
@@ -3623,24 +3717,138 @@
 
     function renderMainShell() {
       const s = app.session;
-      const navItems = [
-        { id: 'home', icon: '🏠', label: 'หน้าหลัก' },
-        { id: 'learn', icon: '📚', label: 'บทเรียน & ใบงาน' },
-        { id: 'exams', icon: '🎯', label: 'แบบทดสอบ' },
-        { id: 'grades', icon: '📊', label: 'คะแนนของฉัน' },
-        { id: 'profile', icon: '👤', label: 'บัญชีผู้ใช้' }
-      ];
-      if (s.role === 'TEACHER') {
-        navItems.unshift({ id: 'teacher', icon: '👨‍🏫', label: 'โหมดครูผู้สอน' });
-      }
+      const b = app.boot || {};
+      const isTeacher = s.role === 'TEACHER';
+      const inTeacherMode = isTeacher && app.viewMode === 'teacher';
 
       let content = '';
-      if (app.activeTab === 'home') content = renderHomeTab();
-      else if (app.activeTab === 'learn') content = renderLearnTab();
-      else if (app.activeTab === 'exams') content = renderExamsTab();
-      else if (app.activeTab === 'grades') content = renderGradesTab();
-      else if (app.activeTab === 'profile') content = renderProfileTab();
-      else if (app.activeTab === 'teacher') content = renderTeacherTab();
+      if (inTeacherMode) {
+        content = renderTeacherTab();
+      } else {
+        if (app.activeTab === 'teacher') app.activeTab = 'home';
+        if (app.activeTab === 'home') content = renderHomeTab();
+        else if (app.activeTab === 'learn') content = renderLearnTab();
+        else if (app.activeTab === 'exams') content = renderExamsTab();
+        else if (app.activeTab === 'grades') content = renderGradesTab();
+        else if (app.activeTab === 'profile') content = renderProfileTab();
+        else content = renderHomeTab();
+      }
+
+      if (inTeacherMode) {
+        const td = app.teacherData || null;
+        const pendingTotal = td
+          ? ((td.essays || []).filter(x => x.status !== 'ตรวจแล้ว').length + (td.works || []).filter(x => x.status !== 'ตรวจแล้ว').length)
+          : 0;
+        const openExamsCount = td && td.exams ? td.exams.filter(e => e.isOpen).length : 0;
+
+        const teacherGroups = [
+          {
+            title: 'ติดตามผลและตรวจงาน',
+            items: [
+              { id: 'overview', icon: '📊', label: 'ภาพรวม & สถิติ', mobLabel: 'ภาพรวม', badge: '' },
+              { id: 'grading', icon: '✅', label: 'ตรวจงาน & ข้อเขียน', mobLabel: 'ตรวจงาน', badge: pendingTotal > 0 ? String(pendingTotal) : '', badgeType: 'warn', mobDot: pendingTotal > 0 ? String(pendingTotal) : '' }
+            ]
+          },
+          {
+            title: 'คลังสื่อและแบบทดสอบ',
+            items: [
+              { id: 'curriculum', icon: '📚', label: 'บทเรียน & ใบงาน', mobLabel: 'บทเรียน', badge: '' },
+              { id: 'assessments', icon: '🎯', label: 'แบบทดสอบ & ข้อสอบ', mobLabel: 'ข้อสอบ', badge: td && td.exams ? (openExamsCount + ' เปิด') : '', badgeType: 'soft' }
+            ]
+          },
+          {
+            title: 'ทะเบียนวัดผลและระบบ',
+            items: [
+              { id: 'gradebook', icon: '📈', label: 'สมุดพก & นักเรียน', mobLabel: 'สมุดพก', badge: '' },
+              { id: 'settings', icon: '🛠️', label: 'ตั้งค่าระบบ & บัญชี', mobLabel: 'ตั้งค่า', badge: '' }
+            ]
+          }
+        ];
+
+        const mobileTeacherNav = [
+          teacherGroups[0].items[0],
+          teacherGroups[0].items[1],
+          teacherGroups[1].items[0],
+          teacherGroups[1].items[1],
+          teacherGroups[2].items[0]
+        ];
+
+        return `
+          <header class="classic-topbar py-2 px-3">
+            <div class="d-flex justify-content-between align-items-center gap-2">
+              <div class="d-flex align-items-center gap-2 min-w-0">
+                <span class="brand-emblem">ว32</span>
+                <div class="min-w-0">
+                  <div class="fw-bold text-truncate" style="font-size:0.98rem;">รายวิชาการออกแบบและเทคโนโลยี 2 (ว32182)</div>
+                  <div class="opacity-75 d-none d-sm-block" style="font-size:0.78rem;">โหมดครูผู้สอน (Teacher Studio) • โรงเรียนบางสวรรค์วิทยาคม</div>
+                </div>
+              </div>
+              <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                <button class="btn btn-sm fw-semibold rounded-pill px-2 px-sm-3"
+                  style="background:rgba(254,249,195,0.22); border:1px solid rgba(253,224,71,0.72); color:#fef9c3;"
+                  onclick="switchToStudentPreview('home')">
+                  <span class="d-sm-none">👁️ มุมมอง นร.</span><span class="d-none d-sm-inline">👁️ มุมมองนักเรียน</span>
+                </button>
+                <button class="btn btn-sm rounded-circle p-0 d-lg-none d-inline-flex align-items-center justify-content-center"
+                  style="width:34px;height:34px;border:1px solid ${app.teacherSubTab === 'settings' ? '#fde047' : 'rgba(255,255,255,0.35)'};background:${app.teacherSubTab === 'settings' ? 'rgba(250,204,21,0.28)' : 'rgba(255,255,255,0.12)'};color:#fff;"
+                  title="ตั้งค่าระบบและบัญชีครู"
+                  onclick="switchToTeacherMode('settings')">🛠️</button>
+                <button class="btn btn-sm text-white border border-light border-opacity-25 rounded-pill px-3 text-truncate d-none d-lg-inline-flex align-items-center gap-1"
+                  style="max-width:210px;background:rgba(255,255,255,0.1);"
+                  onclick="switchToTeacherMode('settings')">
+                  👨‍🏫 ${esc(s.studentId)} • ครูผู้สอน
+                </button>
+              </div>
+            </div>
+          </header>
+
+          <div class="app-shell">
+            <aside class="classic-sidebar">
+              <div style="overflow-y:auto;">
+                ${teacherGroups.map(g => `
+                  <div class="side-group-label">${g.title}</div>
+                  ${g.items.map(n => `
+                    <button class="side-btn ${app.teacherSubTab === n.id ? 'active' : ''}"
+                      onclick="app.activeTab='teacher'; app.teacherSubTab='${n.id}'; render();">
+                      <span class="side-btn-main"><span>${n.icon}</span><span class="text-truncate">${n.label}</span></span>
+                      ${n.badge ? `<span class="side-badge ${n.badgeType || 'soft'}">${n.badge}</span>` : ''}
+                    </button>`).join('')}
+                `).join('')}
+              </div>
+              <div class="pt-3 border-top">
+                <button class="side-mode-switch mb-3" onclick="switchToStudentPreview('home')">👁️ สลับดูมุมมองนักเรียน</button>
+                <div class="small fw-bold text-truncate">${esc(s.studentName)}</div>
+                <div class="small text-muted text-truncate mb-2">รหัส ${esc(s.studentId)} • ครูผู้สอน</div>
+                <button class="btn btn-outline-secondary btn-sm w-100" onclick="handleLogout()">ออกจากระบบ</button>
+              </div>
+            </aside>
+
+            <main class="app-main is-teacher">${content}</main>
+          </div>
+
+          <nav class="mobile-bottom-nav">
+            ${mobileTeacherNav.map(n => `
+              <button class="mob-nav-btn ${app.teacherSubTab === n.id ? 'active' : ''}"
+                onclick="app.activeTab='teacher'; app.teacherSubTab='${n.id}'; render();">
+                ${n.mobDot ? `<span class="mob-badge">${n.mobDot}</span>` : ''}
+                <span class="ico">${n.icon}</span>
+                <span>${n.mobLabel}</span>
+              </button>`).join('')}
+          </nav>
+        `;
+      }
+
+      const openStudentExams = (b.exams || []).filter(e => e.isOpen).length;
+      const doneLearn = (b.readKnowledge || []).length + Object.keys(b.learningSubs || {}).length;
+      const totalLearn = (b.knowledge || []).length + (b.activities || []).length + (b.worksheets || []).length;
+
+      const studentNavItems = [
+        { id: 'home', icon: '🏠', label: 'หน้าหลักรายวิชา', mobLabel: 'หน้าหลัก', badge: '' },
+        { id: 'learn', icon: '📚', label: 'บทเรียน & ใบงาน', mobLabel: 'บทเรียน', badge: totalLearn ? (doneLearn + '/' + totalLearn) : '' },
+        { id: 'exams', icon: '🎯', label: 'แบบทดสอบ', mobLabel: 'แบบทดสอบ', badge: openStudentExams > 0 ? (openStudentExams + ' เปิด') : '', mobDot: openStudentExams > 0 ? String(openStudentExams) : '' },
+        { id: 'grades', icon: '📊', label: 'คะแนนของฉัน', mobLabel: 'คะแนน', badge: '' },
+        { id: 'profile', icon: '👤', label: 'ข้อมูลผู้เรียน', mobLabel: 'โปรไฟล์', badge: '' }
+      ];
 
       return `
         <header class="classic-topbar py-2 px-3">
@@ -3652,39 +3860,60 @@
                 <div class="opacity-75 d-none d-sm-block" style="font-size:0.78rem;">โรงเรียนบางสวรรค์วิทยาคม | ชั้นมัธยมศึกษาปีที่ 5</div>
               </div>
             </div>
-            <button class="btn btn-sm text-white border border-light border-opacity-25 rounded-pill px-3 text-truncate" style="max-width:190px;background:rgba(255,255,255,0.1);"
-              onclick="app.activeTab='profile'; render();">
-              👤 ${esc(s.studentId)} • ${esc(s.room)}
-            </button>
+            <div class="d-flex align-items-center gap-2 flex-shrink-0">
+              ${isTeacher ? `
+                <button class="btn btn-sm btn-warning fw-bold rounded-pill px-2 px-sm-3 text-dark" onclick="switchToTeacherMode()">
+                  👨‍🏫 กลับโหมดครู
+                </button>` : ''}
+              <button class="btn btn-sm text-white border border-light border-opacity-25 rounded-pill px-3 text-truncate" style="max-width:190px;background:rgba(255,255,255,0.1);"
+                onclick="app.activeTab='profile'; render();">
+                👤 ${esc(s.studentId)} • ${isTeacher ? 'มุมมอง นร.' : esc(s.room)}
+              </button>
+            </div>
           </div>
         </header>
 
         <div class="app-shell">
           <aside class="classic-sidebar">
             <div>
-              <div class="small text-muted fw-bold px-2 mb-2">เมนูหลักรายวิชา</div>
-              ${navItems.map(n => `
+              ${isTeacher ? `
+                <button class="side-mode-switch mb-2" onclick="switchToTeacherMode()">👨‍🏫 ← กลับสู่โหมดครูผู้สอน</button>
+                <div class="side-group-label">มุมมองผู้เรียน (ตัวอย่าง)</div>
+              ` : `
+                <div class="side-group-label">เมนูการเรียนรู้</div>
+              `}
+              ${studentNavItems.map(n => `
                 <button class="side-btn ${app.activeTab === n.id ? 'active' : ''}"
-                  onclick="app.activeTab='${n.id}'; ${n.id === 'teacher' ? 'fetchTeacherData();' : ''} render();">
-                  <span>${n.icon}</span><span>${n.label}</span>
+                  onclick="app.activeTab='${n.id}'; render();">
+                  <span class="side-btn-main"><span>${n.icon}</span><span class="text-truncate">${n.label}</span></span>
+                  ${n.badge ? `<span class="side-badge soft">${n.badge}</span>` : ''}
                 </button>`).join('')}
             </div>
             <div class="pt-3 border-top">
               <div class="small fw-bold text-truncate">${esc(s.studentName)}</div>
-              <div class="small text-muted text-truncate mb-2">รหัส ${esc(s.studentId)} • ${esc(s.room)}</div>
+              <div class="small text-muted text-truncate mb-2">รหัส ${esc(s.studentId)} • ${isTeacher ? 'จำลองมุมมองนักเรียน' : esc(s.room)}</div>
               <button class="btn btn-outline-secondary btn-sm w-100" onclick="handleLogout()">ออกจากระบบ</button>
             </div>
           </aside>
 
-          <main class="app-main ${app.activeTab === 'teacher' ? 'is-teacher' : ''}">${content}</main>
+          <main class="app-main">
+            ${isTeacher ? `
+              <div class="student-preview-banner mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div class="small fw-semibold">👁️ <strong>กำลังแสดงผลโหมดมุมมองนักเรียน</strong> — ใช้ตรวจสอบหน้าบทเรียน ใบงาน และการทำข้อสอบเสมือนจริง</div>
+                <button class="btn btn-sm btn-navy px-3" onclick="switchToTeacherMode()">👨‍🏫 กลับสู่โหมดครูผู้สอน</button>
+              </div>
+            ` : ''}
+            ${content}
+          </main>
         </div>
 
         <nav class="mobile-bottom-nav">
-          ${navItems.slice(0, 5).map(n => `
+          ${studentNavItems.map(n => `
             <button class="mob-nav-btn ${app.activeTab === n.id ? 'active' : ''}"
-              onclick="app.activeTab='${n.id}'; ${n.id === 'teacher' ? 'fetchTeacherData();' : ''} render();">
+              onclick="app.activeTab='${n.id}'; render();">
+              ${n.mobDot ? `<span class="mob-badge">${n.mobDot}</span>` : ''}
               <span class="ico">${n.icon}</span>
-              <span>${n.label.split(' ')[0]}</span>
+              <span>${n.mobLabel}</span>
             </button>`).join('')}
         </nav>
       `;
