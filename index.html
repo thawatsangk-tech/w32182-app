@@ -1355,6 +1355,10 @@
     function renderExamResultView() {
       const r = app.examResult.res;
       const essayItems = Array.isArray(r.essayItems) ? r.essayItems : [];
+      const totEarned = r.combinedEarned !== undefined ? r.combinedEarned : r.earnedScore;
+      const totMax = r.combinedMax !== undefined ? r.combinedMax : r.maxScore;
+      const totPct = r.combinedPercent !== undefined ? r.combinedPercent : r.percent;
+      const totStatus = r.combinedStatus || r.status;
       return `
         <div class="container py-5 px-3" style="max-width:680px;">
           <div class="c-card p-4 p-sm-5 text-center">
@@ -1363,20 +1367,32 @@
             <p class="small text-muted mb-4">${esc(app.examResult.examName)}<br>${esc(app.session.studentName)} (${esc(app.session.room)} เลขที่ ${app.session.number})</p>
             <div class="p-4 rounded-3 border mb-4" style="background:rgba(255,255,255,0.62);">
               ${r.showScore ? `
-                <div class="small text-muted">คะแนนส่วนปรนัย (ตรวจอัตโนมัติ)</div>
-                <div class="display-5 fw-bold my-1" style="color:var(--navy);">${r.earnedScore} / ${r.maxScore}</div>
-                <div class="small fw-semibold mb-2">ตอบถูก ${r.correctCount} จาก ${r.totalQuestions} ข้อ (ร้อยละ ${r.percent}%)</div>
-                <span class="badge ${r.percent >= 60 ? 'badge-soft-ok' : 'badge-soft-warn'} px-3 py-2">${esc(r.status)}</span>
-              ` : `<div class="fw-bold">ระบบบันทึกคำตอบเรียบร้อยแล้ว</div>`}
-              ${r.hasEssay ? `
-                <div class="mt-4 pt-3 border-top text-start">
-                  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-                    <div class="small fw-bold" style="color:var(--navy);">🤖 ส่วนข้อสอบเขียนตอบ (ตรวจอัตโนมัติเบื้องต้น)</div>
-                    <div>
-                      <span class="fw-bold me-1" style="color:var(--navy);">${r.essayEarned !== undefined ? r.essayEarned : '-'} / ${r.essayMax} คะแนน</span>
-                      <span class="badge badge-soft-navy">รอครูยืนยัน</span>
+                <div class="small text-muted">${r.hasEssay ? 'คะแนนรวมทั้งชุด (ปรนัย + เขียนตอบเบื้องต้น)' : 'คะแนนส่วนปรนัย (ตรวจอัตโนมัติ)'}</div>
+                <div class="display-5 fw-bold my-1" style="color:var(--navy);">${totEarned} / ${totMax}</div>
+                <div class="small fw-semibold mb-2">คิดเป็นร้อยละ ${totPct}%${r.hasEssay ? '' : ` (ตอบถูก ${r.correctCount} จาก ${r.totalQuestions} ข้อ)`}</div>
+                <span class="badge ${totPct >= 60 ? 'badge-soft-ok' : 'badge-soft-warn'} px-3 py-2">${esc(totStatus)}</span>
+                ${r.hasEssay ? `
+                  <div class="row g-2 mt-3 small">
+                    <div class="col-6">
+                      <div class="p-2 rounded-2 border bg-white">
+                        <div class="text-muted">☑️ ส่วนปรนัย</div>
+                        <div class="fw-bold" style="color:var(--navy);">${r.earnedScore} / ${r.maxScore}</div>
+                        <div class="text-muted" style="font-size:0.75rem;">ถูก ${r.correctCount}/${r.totalQuestions} ข้อ</div>
+                      </div>
+                    </div>
+                    <div class="col-6">
+                      <div class="p-2 rounded-2 border bg-white">
+                        <div class="text-muted">✍️ ส่วนเขียนตอบ</div>
+                        <div class="fw-bold" style="color:var(--navy);">${r.essayEarned !== undefined ? r.essayEarned : '-'} / ${r.essayMax}</div>
+                        <div class="text-muted" style="font-size:0.75rem;">ตรวจอัตโนมัติ (รอครูยืนยัน)</div>
+                      </div>
                     </div>
                   </div>
+                ` : ''}
+              ` : `<div class="fw-bold">ระบบบันทึกคำตอบเรียบร้อยแล้ว</div>`}
+              ${r.hasEssay ? `
+                <div class="mt-3 pt-3 border-top text-start">
+                  <div class="small fw-bold mb-2" style="color:var(--navy);">🤖 รายละเอียดการประเมินข้อสอบเขียนตอบ (Rubric อัตโนมัติ)</div>
                   ${essayItems.length ? `
                     <div class="d-flex flex-column gap-2 my-2">
                       ${essayItems.map(it => `
@@ -1390,7 +1406,7 @@
                       `).join('')}
                     </div>
                   ` : ''}
-                  <div class="text-muted" style="font-size:0.78rem;">หมายเหตุ: คะแนนเบื้องต้นประเมินจากเกณฑ์คำสำคัญและสาระสำคัญ (Rubric) อัตโนมัติ ครูผู้สอนจะตรวจสอบและยืนยันคะแนนสุดท้ายอีกครั้ง</div>
+                  <div class="text-muted" style="font-size:0.78rem;">หมายเหตุ: คะแนนรวมนี้บันทึกเข้าตารางคะแนนเบื้องต้นแล้ว และจะอัปเดตอัตโนมัติทันทีเมื่อครูผู้สอนยืนยันหรือปรับคะแนนเขียนตอบ</div>
                 </div>
               ` : ''}
             </div>
@@ -1614,6 +1630,9 @@
             const sc = (b.examScores || {})[ex.code];
             const es = (b.essayResults || {})[ex.code];
             const canEnter = ex.isOpen || app.session.role === 'TEACHER';
+            const totalMax = ex.totalMax !== undefined ? ex.totalMax : Math.round(((Number(ex.maxScore) || 0) + (Number(ex.essayMax) || 0)) * 100) / 100;
+            const hasScore = Boolean(sc || (es && es.allGraded));
+            const combinedScore = Math.round(((sc ? Number(sc.mcqScore) : 0) + (es && es.allGraded ? Number(es.totalScore) : 0)) * 100) / 100;
             return `
               <div class="col-md-6">
                 <div class="c-card p-3 h-100 d-flex flex-column justify-content-between">
@@ -1624,17 +1643,19 @@
                     </div>
                     <div class="fw-bold mb-2">${esc(ex.name)}</div>
                     <div class="d-flex flex-wrap gap-2 small text-muted mb-3">
-                      <span>☑️ ตัวเลือก ${ex.qCount} ข้อ (${ex.maxScore} คะแนน)</span>
-                      ${ex.essayMax > 0 ? `<span>✍️ เขียนตอบ (${ex.essayMax} คะแนน)</span>` : ''}
+                      <span class="fw-bold" style="color:var(--navy);">🎯 เต็มรวม ${totalMax} คะแนน</span>
+                      <span>(☑️ ปรนัย ${ex.qCount} ข้อ ${ex.maxScore} คะแนน${ex.essayMax > 0 ? ` + ✍️ เขียนตอบ ${ex.essayMax} คะแนน` : ''})</span>
                       <span>⏱ ${ex.minutes} นาที</span>
                     </div>
                   </div>
-                  <div class="d-flex justify-content-between align-items-center pt-2 border-top">
+                  <div class="d-flex justify-content-between align-items-center pt-2 border-top gap-2">
                     <div class="small">
-                      ${sc ? `<span class="fw-semibold" style="color:var(--ok);">ปรนัย ${sc.mcqScore}/${sc.mcqMax}</span>` : `<span class="text-muted">ยังไม่เข้าสอบ</span>`}
-                      ${es ? `<span class="ms-2 text-muted">• อัตนัย: ${es.allGraded ? es.totalScore + '/' + es.totalMax : 'รอตรวจ'}</span>` : ''}
+                      ${hasScore
+                        ? `<div class="fw-bold" style="color:var(--ok);">รวม ${combinedScore} / ${totalMax} คะแนน</div>
+                           <div class="text-muted" style="font-size:0.78rem;">${sc ? `ปรนัย ${sc.mcqScore}/${sc.mcqMax}` : ''}${es ? `${sc ? ' • ' : ''}เขียนตอบ ${es.allGraded ? es.totalScore + '/' + es.totalMax : 'รอตรวจ'}` : ''}</div>`
+                        : `<span class="text-muted">ยังไม่เข้าสอบ</span>`}
                     </div>
-                    <button class="btn btn-sm btn-navy" ${!canEnter ? 'disabled' : ''} onclick="requestStartExam('${ex.code}')">
+                    <button class="btn btn-sm btn-navy flex-shrink-0" ${!canEnter ? 'disabled' : ''} onclick="requestStartExam('${ex.code}')">
                       ${sc && !ex.allowRetake && app.session.role !== 'TEACHER' ? 'สอบแล้ว' : 'เข้าทำข้อสอบ →'}
                     </button>
                   </div>
@@ -1652,7 +1673,7 @@
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
           <div>
             <h4 class="fw-bold mb-1" style="color:var(--navy);">📊 ผลการเรียนและคะแนนสะสมของฉัน</h4>
-            <div class="small text-muted">อัปเดตตรงจากฐานข้อมูล Google Sheets ของรายวิชา ว32182</div>
+            <div class="small text-muted">รวมคะแนนปรนัย + เขียนตอบทุกหน่วย (เต็ม 100 คะแนน) อัปเดตตรงจาก Google Sheets</div>
           </div>
           <button class="btn btn-sm btn-outline-navy" onclick="refreshBootstrap(false)">↻ รีเฟรชคะแนน</button>
         </div>
@@ -1664,32 +1685,37 @@
               <div class="col-4 col-md-2"><div class="small text-muted">หน่วย 2 (20)</div><div class="fw-bold fs-5">${esc(sum.u2 || '-')}</div></div>
               <div class="col-4 col-md-2"><div class="small text-muted">หน่วย 3 (10)</div><div class="fw-bold fs-5">${esc(sum.u3 || '-')}</div></div>
               <div class="col-4 col-md-2"><div class="small text-muted">หน่วย 4 (20)</div><div class="fw-bold fs-5">${esc(sum.u4 || '-')}</div></div>
-              <div class="col-4 col-md-2"><div class="small text-muted">กลาง/ปลาย (30)</div><div class="fw-bold fs-5">${esc(sum.mid || '-')} / ${esc(sum.fin || '-')}</div></div>
-              <div class="col-4 col-md-2"><div class="small text-muted">รวม (เกรด)</div><div class="fw-bold fs-5" style="color:var(--ok);">${esc(sum.total || '0')} (${esc(sum.grade || '-')})</div></div>
+              <div class="col-4 col-md-2"><div class="small text-muted">กลาง(10)/ปลาย(20)</div><div class="fw-bold fs-5">${esc(sum.mid || '-')} / ${esc(sum.fin || '-')}</div></div>
+              <div class="col-4 col-md-2"><div class="small text-muted">รวม 100 (เกรด)</div><div class="fw-bold fs-5" style="color:var(--ok);">${esc(sum.total || '0')} (${esc(sum.grade || '-')})</div></div>
             </div>
           </div>
         ` : ''}
 
         <div class="c-card mb-4 overflow-hidden">
-          <div class="c-card-header">ผลการสอบรายชั่วโมง รายหน่วย กลางภาค และปลายภาค</div>
+          <div class="c-card-header">ผลการสอบรายชั่วโมง รายหน่วย กลางภาค และปลายภาค (รวมปรนัย + เขียนตอบ)</div>
           <div class="table-responsive">
             <table class="table table-hover align-middle mb-0 small">
               <thead class="table-light">
-                <tr><th>ชุดข้อสอบ</th><th class="text-center">ปรนัย</th><th class="text-center">เขียนตอบ</th><th>ข้อเสนอแนะครู / สถานะ</th></tr>
+                <tr><th>ชุดข้อสอบ</th><th class="text-center">ปรนัย</th><th class="text-center">เขียนตอบ</th><th class="text-center">รวม (เต็ม)</th><th>ข้อเสนอแนะครู / สถานะ</th></tr>
               </thead>
               <tbody>
                 ${b.exams.map(ex => {
                   const sc = (b.examScores || {})[ex.code];
                   const es = (b.essayResults || {})[ex.code];
+                  const totalMax = ex.totalMax !== undefined ? ex.totalMax : Math.round(((Number(ex.maxScore) || 0) + (Number(ex.essayMax) || 0)) * 100) / 100;
                   const fbs = es ? es.items.map(i => i.feedback).filter(Boolean).join(' | ') : '';
                   const esCell = !es ? '-' : (es.allGraded
                     ? `<div class="fw-semibold">${es.totalScore}/${es.totalMax}</div><span class="badge ${es.allConfirmed ? 'badge-soft-ok' : 'badge-soft-navy'} mt-1">${es.allConfirmed ? 'ครูยืนยันแล้ว' : '🤖 ตรวจอัตโนมัติ'}</span>`
                     : '<span class="badge badge-soft-warn">รอครูตรวจ</span>');
+                  const hasAny = Boolean(sc || (es && es.allGraded));
+                  const totEarned = Math.round(((sc ? Number(sc.mcqScore) : 0) + (es && es.allGraded ? Number(es.totalScore) : 0)) * 100) / 100;
+                  const totPct = totalMax > 0 ? Math.round((totEarned / totalMax) * 1000) / 10 : 0;
                   return `
                     <tr>
                       <td class="fw-semibold">${esc(ex.name)}</td>
-                      <td class="text-center">${sc ? `${sc.mcqScore}/${sc.mcqMax} (${sc.percent}%)` : '-'}</td>
+                      <td class="text-center">${sc ? `${sc.mcqScore}/${sc.mcqMax}` : `- / ${ex.maxScore}`}</td>
                       <td class="text-center">${esCell}</td>
+                      <td class="text-center">${hasAny ? `<div class="fw-bold" style="color:var(--navy);">${totEarned}/${totalMax}</div><div class="text-muted" style="font-size:0.74rem;">${totPct}%</div>` : `<span class="text-muted">- / ${totalMax}</span>`}</td>
                       <td class="text-muted" style="max-width:340px; white-space:normal;">${fbs ? esc(fbs) : (sc ? esc(sc.status) : 'ยังไม่เข้าสอบ')}</td>
                     </tr>`;
                 }).join('')}
@@ -1846,19 +1872,22 @@
 
         ${app.teacherSubTab === 'exams' ? `
           <div class="c-card overflow-hidden">
-            <div class="c-card-header">ควบคุมการเปิด–ปิดชุดข้อสอบแบบเรียลไทม์</div>
+            <div class="c-card-header">ควบคุมการเปิด–ปิดชุดข้อสอบแบบเรียลไทม์ (คะแนนรวม 6 ชุดหลัก = 100 คะแนน)</div>
             <div class="list-group list-group-flush">
-              ${td.exams.map(ex => `
+              ${td.exams.map(ex => {
+                const totalMax = ex.totalMax !== undefined ? ex.totalMax : Math.round(((Number(ex.maxScore) || 0) + (Number(ex.essayMax) || 0)) * 100) / 100;
+                return `
                 <div class="list-group-item d-flex justify-content-between align-items-center gap-3">
                   <div>
                     <div class="fw-semibold small">${esc(ex.code)} — ${esc(ex.name)}</div>
-                    <div class="small text-muted">ปรนัย ${ex.qCount} ข้อ (${ex.maxScore} คะแนน)${ex.essayMax > 0 ? ' + เขียนตอบ ' + ex.essayMax + ' คะแนน' : ''}</div>
+                    <div class="small text-muted"><strong style="color:var(--navy);">เต็มรวม ${totalMax} คะแนน</strong> (ปรนัย ${ex.qCount} ข้อ ${ex.maxScore} คะแนน${ex.essayMax > 0 ? ' + เขียนตอบ ' + ex.essayMax + ' คะแนน' : ''})</div>
                   </div>
                   <div class="form-check form-switch m-0">
                     <input class="form-check-input" type="checkbox" ${ex.isOpen ? 'checked' : ''}
                       onchange="toggleExamOpen('${ex.code}', this.checked)">
                   </div>
-                </div>`).join('')}
+                </div>`;
+              }).join('')}
             </div>
           </div>
         ` : ''}
