@@ -540,6 +540,54 @@
       border-radius: 999px;
       background: linear-gradient(90deg, #16a34a 0%, #eab308 100%);
     }
+    .tc-course-card {
+      background: linear-gradient(135deg, rgba(254, 249, 195, 0.55) 0%, rgba(209, 250, 229, 0.45) 100%);
+      border: 1px solid rgba(15, 92, 58, 0.20);
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+    .course-term-strip {
+      background: linear-gradient(135deg, rgba(254, 249, 195, 0.50) 0%, rgba(209, 250, 229, 0.40) 100%);
+      border: 1px solid rgba(15, 92, 58, 0.18);
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+    .course-card-opt {
+      width: 100%;
+      border: 1px solid rgba(15, 92, 58, 0.18);
+      border-radius: 12px;
+      padding: 12px 14px;
+      background: rgba(255, 255, 255, 0.85);
+      transition: all 0.15s ease;
+      cursor: pointer;
+    }
+    .course-card-opt:hover { border-color: var(--navy); background: var(--navy-soft); }
+    .course-card-opt.selected {
+      border-color: var(--navy);
+      background: linear-gradient(95deg, rgba(16, 185, 129, 0.14), rgba(250, 204, 21, 0.18));
+      box-shadow: 0 4px 12px rgba(15, 92, 58, 0.10);
+    }
+    .db-mode-opt {
+      display: flex;
+      align-items: flex-start;
+      padding: 9px 11px;
+      border: 1px solid rgba(15, 92, 58, 0.18);
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.85);
+      cursor: pointer;
+      font-size: 0.84rem;
+    }
+    .db-mode-opt.active {
+      border-color: var(--navy);
+      background: linear-gradient(95deg, rgba(16, 185, 129, 0.12), rgba(250, 204, 21, 0.14));
+    }
+    .exam-mode-pill {
+      display: inline-flex; align-items: center; gap: 4px;
+      font-size: 0.76rem; font-weight: 600;
+      padding: 3px 9px; border-radius: 999px;
+      border: 1px solid rgba(15, 92, 58, 0.18);
+      background: rgba(255, 255, 255, 0.78);
+    }
   </style>
 </head>
 <body>
@@ -555,7 +603,25 @@
   <script>
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbyUill1vtpULW3InPSpadRZRihrYcJcBl0KQUNMqL_WpZ4hnGZRC87klzEwrXNAQAlc/exec';
     const SESSION_STORE_KEY = 'w32182_bsw_session_token';
+    const SELECTED_COURSE_KEY = 'w32182_bsw_course_id';
     const DISPLAY_LABELS = ['ก', 'ข', 'ค', 'ง'];
+    const DEFAULT_PUBLIC_COURSE = {
+      courseId: 'W32182_2569_1',
+      courseCode: 'ว32182',
+      courseName: 'รายวิชาการออกแบบและเทคโนโลยี 2',
+      academicYear: '2569',
+      semester: '1',
+      semesterName: 'ภาคเรียนที่ 1',
+      semesterLabelShort: '1/2569',
+      semesterFullLabel: 'ภาคเรียนที่ 1 ปีการศึกษา 2569',
+      gradeLevel: 'ชั้นมัธยมศึกษาปีที่ 5',
+      schoolName: 'โรงเรียนบางสวรรค์วิทยาคม',
+      teacherName: 'นายธวัชชัย สังข์เทวฤทธิ์',
+      creditsHours: '1.0 หน่วยกิต (20 ชั่วโมง)',
+      status: 'ACTIVE',
+      isDefault: true,
+      badgeText: 'ว32'
+    };
 
     /**
      * Universal Transport:
@@ -563,13 +629,17 @@
      * - ถ้ารันใน Apps Script /exec โดยตรง -> ใช้ google.script.run.handleWebAction
      */
     function callServer(action, payload) {
+      const reqPayload = Object.assign({}, payload || {});
+      if (!reqPayload.courseId && typeof app !== 'undefined' && app.selectedCourseId) {
+        reqPayload.courseId = app.selectedCourseId;
+      }
       return new Promise(function(resolve, reject) {
         const hasGas = (typeof google !== 'undefined' && google && google.script && google.script.run);
         if (hasGas) {
           google.script.run
             .withSuccessHandler(resolve)
             .withFailureHandler(function(err) { reject(new Error((err && err.message) || String(err))); })
-            .handleWebAction(action, payload || {});
+            .handleWebAction(action, reqPayload);
           return;
         }
         fetch(GAS_API_URL, {
@@ -577,7 +647,7 @@
           credentials: 'omit',
           redirect: 'follow',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: action, payload: payload || {} })
+          body: JSON.stringify({ action: action, payload: reqPayload })
         })
           .then(function(resp) {
             if (!resp.ok) throw new Error('เซิร์ฟเวอร์ตอบกลับสถานะ HTTP ' + resp.status);
@@ -596,11 +666,27 @@
       });
     }
 
+    function getCurrentCourseMeta() {
+      if (app.viewMode === 'teacher' && app.teacherData && app.teacherData.course) {
+        return app.teacherData.course;
+      }
+      if (app.boot && app.boot.course) return app.boot.course;
+      if (Array.isArray(app.courses) && app.courses.length) {
+        const found = app.courses.find(c => c.courseId === app.selectedCourseId);
+        if (found) return found;
+        return app.courses[0];
+      }
+      return DEFAULT_PUBLIC_COURSE;
+    }
+
     const app = {
       session: null,
       boot: null,
       teacherData: null,
       teacherLoaded: false,
+      selectedCourseId: '',
+      courses: [],
+      coursePickerOpen: false,
       viewMode: 'student',
       activeTab: 'home',
       learnUnit: 'all',
@@ -622,12 +708,16 @@
       tcQType: 'mcq',
       tcQQuery: '',
       tcGradeSort: 'room_num',
+      tcCourseYearFilter: 'all',
+      tcCourseSemFilter: 'all',
+      tcCourseStatusFilter: 'all',
       tcBusy: false,
       tcModal: null,
       memberQuery: '',
       memberRoomFilter: 'all',
       // 3-Step Login State (1=ใส่รหัส -> 2=เลือกห้อง -> 3=เลือกชื่อ-สกุล | 'teacher'=โหมดครู)
       loginStep: 1,
+      loginTermFilter: 'all',
       loginStudentId: '',
       loginRooms: ['ม.5/1', 'ม.5/2', 'ม.5/3', 'ม.5/4', 'ม.5/5', 'ม.5/6', 'ม.5/7'],
       loginSelectedRoom: '',
@@ -696,27 +786,51 @@
     // =========================================================================
     window.onload = function() {
       let savedToken = '';
-      try { savedToken = localStorage.getItem(SESSION_STORE_KEY) || ''; } catch (e) {}
-      if (!savedToken) {
-        render();
-        return;
-      }
-      callServer('restoreSession', { token: savedToken })
-        .then(function(res) {
-          if (res && res.ok && res.session) {
-            const isT = res.session.role === 'TEACHER';
-            app.session = res.session;
-            app.boot = res.bootstrap;
-            app.viewMode = isT ? 'teacher' : 'student';
-            app.activeTab = isT ? 'teacher' : 'home';
-            if (isT) fetchTeacherData();
-          } else {
-            try { localStorage.removeItem(SESSION_STORE_KEY); } catch (e) {}
+      let savedCourse = '';
+      try {
+        savedToken = localStorage.getItem(SESSION_STORE_KEY) || '';
+        savedCourse = localStorage.getItem(SELECTED_COURSE_KEY) || '';
+      } catch (e) {}
+      if (savedCourse) app.selectedCourseId = savedCourse;
+
+      callServer('getPublicDirectory', {})
+        .then(function(dir) {
+          if (dir && dir.ok && Array.isArray(dir.courses) && dir.courses.length) {
+            app.courses = dir.courses;
+            if (!app.selectedCourseId || !dir.courses.some(c => c.courseId === app.selectedCourseId)) {
+              app.selectedCourseId = dir.defaultCourseId || dir.courses[0].courseId;
+            }
           }
-          render();
         })
-        .catch(function() {
-          render();
+        .catch(function() {})
+        .then(function() {
+          if (!savedToken) {
+            render();
+            return;
+          }
+          return callServer('restoreSession', { token: savedToken, courseId: app.selectedCourseId })
+            .then(function(res) {
+              if (res && res.ok && res.session) {
+                const isT = res.session.role === 'TEACHER';
+                app.session = res.session;
+                app.boot = res.bootstrap;
+                if (res.bootstrap && Array.isArray(res.bootstrap.courses) && res.bootstrap.courses.length) {
+                  app.courses = res.bootstrap.courses;
+                }
+                if (res.bootstrap && res.bootstrap.course && res.bootstrap.course.courseId) {
+                  app.selectedCourseId = res.bootstrap.course.courseId;
+                }
+                app.viewMode = isT ? 'teacher' : 'student';
+                app.activeTab = isT ? 'teacher' : 'home';
+                if (isT) fetchTeacherData();
+              } else {
+                try { localStorage.removeItem(SESSION_STORE_KEY); } catch (e) {}
+              }
+              render();
+            })
+            .catch(function() {
+              render();
+            });
         });
     };
 
@@ -859,6 +973,13 @@
       const isT = res.session && res.session.role === 'TEACHER';
       app.session = res.session;
       app.boot = res.bootstrap;
+      if (res.bootstrap && Array.isArray(res.bootstrap.courses) && res.bootstrap.courses.length) {
+        app.courses = res.bootstrap.courses;
+      }
+      if (res.bootstrap && res.bootstrap.course && res.bootstrap.course.courseId) {
+        app.selectedCourseId = res.bootstrap.course.courseId;
+        try { localStorage.setItem(SELECTED_COURSE_KEY, app.selectedCourseId); } catch (e) {}
+      }
       app.loginStep = 1;
       app.loginError = '';
       app.viewMode = isT ? 'teacher' : 'student';
@@ -877,6 +998,7 @@
       app.boot = null;
       app.teacherData = null;
       app.teacherLoaded = false;
+      app.coursePickerOpen = false;
       app.viewMode = 'student';
       app.activeTab = 'home';
       app.teacherSubTab = 'overview';
@@ -892,6 +1014,65 @@
       app.loginError = '';
       if (tk) callServer('logoutSession', { token: tk }).catch(function() {});
       render();
+    }
+
+    function switchActiveCourse(courseId) {
+      const cid = String(courseId || '').trim();
+      if (!cid) return;
+      app.selectedCourseId = cid;
+      try { localStorage.setItem(SELECTED_COURSE_KEY, cid); } catch (e) {}
+      app.coursePickerOpen = false;
+      app.readerItem = null;
+      app.lightboxFig = null;
+      app.workModal = null;
+      app.pwdModal = null;
+      app.tcModal = null;
+      app.learnUnit = 'all';
+      app.examFilter = 'all';
+      app.tcCurrUnit = 'all';
+      app.memberRoomFilter = 'all';
+      app.tcGradeRoom = 'all';
+
+      if (!app.session) {
+        app.loginStep = 1;
+        app.loginSelectedRoom = '';
+        app.loginSelectedName = '';
+        app.loginCandidates = [];
+        app.loginError = '';
+        render();
+        return;
+      }
+
+      app.teacherLoaded = false;
+      render();
+      callServer('restoreSession', { token: app.session.token, courseId: cid })
+        .then(function(res) {
+          if (res && res.ok && res.session) {
+            app.session = res.session;
+            app.boot = res.bootstrap;
+            if (res.bootstrap && Array.isArray(res.bootstrap.courses) && res.bootstrap.courses.length) {
+              app.courses = res.bootstrap.courses;
+            }
+            const cm = getCurrentCourseMeta();
+            if (res.session.role === 'TEACHER') fetchTeacherData();
+            showToast('สลับไปยัง ' + cm.courseCode + ' (' + cm.semesterLabelShort + ') แล้ว');
+            render();
+          } else {
+            try { localStorage.removeItem(SESSION_STORE_KEY); } catch (e) {}
+            app.session = null;
+            app.boot = null;
+            app.teacherData = null;
+            app.viewMode = 'student';
+            app.activeTab = 'home';
+            app.loginStep = 1;
+            showToast('กรุณาลงชื่อเข้าใช้ด้วยรหัสนักเรียนในรายวิชาที่เลือก', 'warn');
+            render();
+          }
+        })
+        .catch(function(err) {
+          showToast('สลับรายวิชาไม่สำเร็จ: ' + err.message, 'danger');
+          render();
+        });
     }
 
     function switchToTeacherMode(subTab) {
@@ -1122,21 +1303,23 @@
       });
     }
 
-    function requestStartExam(examCode) {
+    function requestStartExam(examCode, mode) {
       const ex = (app.boot.exams || []).find(e => e.code === examCode);
       if (!ex) return;
+      const examMode = mode === 'trial' ? 'trial' : 'real';
       if (ex.hasPassword && app.session.role !== 'TEACHER') {
-        app.pwdModal = { exam: ex };
+        app.pwdModal = { exam: ex, mode: examMode };
         render();
         return;
       }
-      launchExam(examCode, '');
+      launchExam(examCode, '', examMode);
     }
 
-    function launchExam(examCode, password) {
+    function launchExam(examCode, password, mode) {
+      const examMode = mode === 'trial' ? 'trial' : 'real';
       app.pwdModal = null;
-      showToast('กำลังเตรียมชุดข้อสอบ...', 'ok');
-      callServer('startExam', { token: app.session.token, examCode: examCode, password: password || '' })
+      showToast(examMode === 'trial' ? 'กำลังเตรียมชุดทดลองสอบ...' : 'กำลังเตรียมชุดข้อสอบจริง...', 'ok');
+      callServer('startExam', { token: app.session.token, examCode: examCode, password: password || '', mode: examMode })
         .then(function(res) {
           if (!res || !res.ok) {
             showToast((res && res.message) || 'ไม่สามารถเริ่มทำข้อสอบได้', 'danger');
@@ -1234,6 +1417,7 @@
       callServer('submitExam', {
         token: app.session.token,
         examCode: es.exam.code,
+        mode: es.exam.mode || 'real',
         answers: es.answers,
         essayAnswers: es.essayAnswers,
         elapsedSec: elapsedSec,
@@ -1272,8 +1456,15 @@
           if (res && res.ok) {
             app.teacherData = res;
             app.teacherLoaded = true;
-            if (res.exams && res.exams.length && !res.exams.some(e => e.code === app.tcSelectedExam)) {
-              app.tcSelectedExam = res.exams[0].code;
+            if (Array.isArray(res.courses) && res.courses.length) app.courses = res.courses;
+            if (res.course && res.course.courseId) {
+              app.selectedCourseId = res.course.courseId;
+              try { localStorage.setItem(SELECTED_COURSE_KEY, res.course.courseId); } catch (e) {}
+            }
+            if (res.exams && res.exams.length) {
+              if (!res.exams.some(e => e.code === app.tcSelectedExam)) app.tcSelectedExam = res.exams[0].code;
+            } else {
+              app.tcSelectedExam = '';
             }
             render();
           } else if (res && res.message) {
@@ -1799,9 +1990,187 @@
         .catch(function(err) { app.tcBusy = false; showToast(err.message, 'danger'); render(); });
     }
 
+    function setCourseModalDbMode(mode) {
+      if (!app.tcModal || app.tcModal.kind !== 'COURSE') return;
+      const d = app.tcModal.data;
+      const val = id => { const el = document.getElementById(id); return el ? el.value : undefined; };
+      const chk = id => { const el = document.getElementById(id); return el ? el.checked : undefined; };
+      if (val('tcCourseYear') !== undefined) d.academicYear = val('tcCourseYear');
+      if (val('tcCourseSem') !== undefined) d.semester = val('tcCourseSem');
+      if (val('tcCourseCode') !== undefined) d.courseCode = val('tcCourseCode');
+      if (val('tcCourseBadge') !== undefined) d.badgeText = val('tcCourseBadge');
+      if (val('tcCourseName') !== undefined) d.courseName = val('tcCourseName');
+      if (val('tcCourseGrade') !== undefined) d.gradeLevel = val('tcCourseGrade');
+      if (val('tcCourseCredits') !== undefined) d.creditsHours = val('tcCourseCredits');
+      if (val('tcCourseTeacher') !== undefined) d.teacherName = val('tcCourseTeacher');
+      if (val('tcCourseSchool') !== undefined) d.schoolName = val('tcCourseSchool');
+      if (val('tcCourseStatus') !== undefined) d.status = val('tcCourseStatus');
+      if (chk('tcCourseDefault') !== undefined) d.isDefault = chk('tcCourseDefault');
+      if (chk('tcCourseCopyRoster') !== undefined) d.copyRoster = chk('tcCourseCopyRoster');
+      if (val('tcCourseCloneSrc') !== undefined) d.sourceCourseId = val('tcCourseCloneSrc');
+      if (val('tcCourseSheetInput') !== undefined) d.spreadsheetInput = val('tcCourseSheetInput');
+      d.dbMode = mode;
+      render();
+    }
+
+    function openCourseCreateModal(srcCourseId) {
+      const cm = getCurrentCourseMeta();
+      const s = app.session || {};
+      app.tcModal = {
+        kind: 'COURSE',
+        isNew: true,
+        data: {
+          academicYear: cm.academicYear || '2569',
+          semester: cm.semester || '1',
+          courseCode: '',
+          badgeText: '',
+          courseName: '',
+          gradeLevel: cm.gradeLevel || 'ชั้นมัธยมศึกษาปีที่ 5',
+          creditsHours: '1.0 หน่วยกิต (20 ชั่วโมง)',
+          teacherName: s.studentName || cm.teacherName || '',
+          schoolName: cm.schoolName || 'โรงเรียนบางสวรรค์วิทยาคม',
+          status: 'ACTIVE',
+          isDefault: false,
+          dbMode: 'new_blank',
+          sourceCourseId: srcCourseId || cm.courseId,
+          copyRoster: false,
+          spreadsheetInput: ''
+        }
+      };
+      render();
+    }
+
+    function openCourseCloneModal(srcCourseId) {
+      const list = (app.teacherData && app.teacherData.courses) || app.courses || [];
+      const src = list.find(c => c.courseId === srcCourseId) || getCurrentCourseMeta();
+      let nextYear = Number(src.academicYear) || 2569;
+      let nextSem = '2';
+      if (String(src.semester) === '1') {
+        nextSem = '2';
+      } else {
+        nextSem = '1';
+        nextYear = nextYear + 1;
+      }
+      app.tcModal = {
+        kind: 'COURSE',
+        isNew: true,
+        data: {
+          academicYear: String(nextYear),
+          semester: nextSem,
+          courseCode: src.courseCode,
+          badgeText: src.badgeText,
+          courseName: src.courseName,
+          gradeLevel: src.gradeLevel,
+          creditsHours: src.creditsHours,
+          teacherName: src.teacherName,
+          schoolName: src.schoolName,
+          status: 'ACTIVE',
+          isDefault: false,
+          dbMode: 'clone_course',
+          sourceCourseId: src.courseId,
+          copyRoster: false,
+          spreadsheetInput: ''
+        }
+      };
+      render();
+    }
+
+    function submitTcCourseForm(e) {
+      e.preventDefault();
+      if (!app.tcModal || app.tcBusy) return;
+      const m = app.tcModal;
+      const val = id => { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
+      const chk = id => { const el = document.getElementById(id); return el ? Boolean(el.checked) : false; };
+      const payload = {
+        token: app.session.token,
+        isNew: m.isNew,
+        courseId: m.isNew ? '' : (m.data && m.data.courseId),
+        academicYear: val('tcCourseYear'),
+        semester: val('tcCourseSem') || '1',
+        courseCode: val('tcCourseCode'),
+        badgeText: val('tcCourseBadge'),
+        courseName: val('tcCourseName'),
+        gradeLevel: val('tcCourseGrade'),
+        creditsHours: val('tcCourseCredits'),
+        teacherName: val('tcCourseTeacher'),
+        schoolName: val('tcCourseSchool'),
+        status: val('tcCourseStatus') || 'ACTIVE',
+        isDefault: chk('tcCourseDefault'),
+        dbMode: (m.data && m.data.dbMode) || 'new_blank',
+        sourceCourseId: val('tcCourseCloneSrc'),
+        copyRoster: chk('tcCourseCopyRoster'),
+        spreadsheetInput: val('tcCourseSheetInput')
+      };
+
+      app.tcBusy = true; render();
+      callServer('teacherSaveCourse', payload)
+        .then(function(res) {
+          app.tcBusy = false;
+          if (res && res.ok) {
+            app.tcModal = null;
+            if (Array.isArray(res.courses)) app.courses = res.courses;
+            if (app.teacherData && Array.isArray(res.courses)) app.teacherData.courses = res.courses;
+            showToast(m.isNew ? 'สร้างรายวิชา ' + payload.courseCode + ' เรียบร้อยแล้ว' : 'บันทึกรายวิชาเรียบร้อยแล้ว');
+            if (m.isNew && res.courseId) {
+              switchActiveCourse(res.courseId);
+            } else {
+              fetchTeacherData();
+            }
+          } else {
+            showToast((res && res.message) || 'บันทึกรายวิชาไม่สำเร็จ', 'danger');
+            render();
+          }
+        })
+        .catch(function(err) { app.tcBusy = false; showToast(err.message, 'danger'); render(); });
+    }
+
+    function setTcDefaultCourse(courseId) {
+      if (app.tcBusy) return;
+      app.tcBusy = true; render();
+      callServer('teacherSetDefaultCourse', { token: app.session.token, courseId: courseId })
+        .then(function(res) {
+          app.tcBusy = false;
+          if (res && res.ok) {
+            if (Array.isArray(res.courses)) app.courses = res.courses;
+            if (app.teacherData && Array.isArray(res.courses)) app.teacherData.courses = res.courses;
+            showToast('ตั้งเป็นรายวิชาหลักเริ่มต้นแล้ว');
+            render();
+          } else {
+            showToast((res && res.message) || 'อัปเดตไม่สำเร็จ', 'danger');
+            render();
+          }
+        })
+        .catch(function(err) { app.tcBusy = false; showToast(err.message, 'danger'); render(); });
+    }
+
+    function deleteTcCourse(courseId, courseCode) {
+      if (app.tcBusy) return;
+      if (!confirm('ยืนยันนำรายวิชา "' + courseCode + '" ออกจากหน้าเว็บไซต์? (ไฟล์ Google Sheets เดิมบน Drive จะไม่ถูกลบ)')) return;
+      app.tcBusy = true; render();
+      callServer('teacherDeleteCourse', { token: app.session.token, courseId: courseId })
+        .then(function(res) {
+          app.tcBusy = false;
+          if (res && res.ok) {
+            if (Array.isArray(res.courses)) app.courses = res.courses;
+            if (app.teacherData && Array.isArray(res.courses)) app.teacherData.courses = res.courses;
+            showToast('ลบรายวิชาออกจากระบบแล้ว');
+            if (app.selectedCourseId === courseId && res.courses && res.courses[0]) {
+              switchActiveCourse(res.courses[0].courseId);
+            } else {
+              render();
+            }
+          } else {
+            showToast((res && res.message) || 'ลบไม่สำเร็จ', 'danger');
+            render();
+          }
+        })
+        .catch(function(err) { app.tcBusy = false; showToast(err.message, 'danger'); render(); });
+    }
+
     function exportTeacherGradebookCsv() {
       const td = app.teacherData;
       if (!td || !td.members) return;
+      const cm = getCurrentCourseMeta();
       const rows = (td.members || []).filter(m => m.role !== 'TEACHER' && (app.memberRoomFilter === 'all' || m.room === app.memberRoomFilter));
       const escCsv = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
       const header = ['ห้อง', 'เลขที่', 'รหัสนักเรียน', 'ชื่อ-นามสกุล', 'หน่วย1(20)', 'หน่วย2(20)', 'หน่วย3(10)', 'หน่วย4(20)', 'กลางภาค(10)', 'ปลายภาค(20)', 'รวม(100)', 'เกรด', 'ใบความรู้(เรื่อง)', 'งานที่ส่ง(ชิ้น)', 'เข้าใช้ล่าสุด'];
@@ -1817,7 +2186,8 @@
       const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = 'ว32182_คะแนน_' + (app.memberRoomFilter === 'all' ? 'ทุกห้อง' : app.memberRoomFilter) + '.csv';
+      const termTag = String(cm.semesterLabelShort || '').replace('/', '-');
+      a.download = cm.courseCode + '_' + termTag + '_คะแนน_' + (app.memberRoomFilter === 'all' ? 'ทุกห้อง' : app.memberRoomFilter) + '.csv';
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -1825,10 +2195,15 @@
     }
 
     // =========================================================================
-    // 5. Classic 3-Step Login Screen (รหัส -> ยืนยันห้อง -> เลือกชื่อ-นามสกุล)
+    // 5. Classic 3-Step Login Screen (รหัส -> ยืนยันห้อง -> เลือกชื่อ-สกุล)
     // =========================================================================
     function renderLoginScreen() {
       const st = app.loginStep;
+      const cm = getCurrentCourseMeta();
+      const activeCourses = (app.courses || []).filter(c => c.status === 'ACTIVE');
+      const termList = [...new Set(activeCourses.map(c => c.semesterLabelShort))];
+      const courseOpts = activeCourses.filter(c => app.loginTermFilter === 'all' || c.semesterLabelShort === app.loginTermFilter);
+      const effectiveOpts = courseOpts.length ? courseOpts : activeCourses;
       const filteredNames = (app.loginCandidates || []).filter(c => {
         const q = (app.loginNameFilter || '').trim().toLowerCase();
         return !q || c.studentName.toLowerCase().includes(q) || String(c.number) === q;
@@ -1837,18 +2212,42 @@
       return `
         <div class="classic-topbar py-3 px-3">
           <div class="container d-flex align-items-center gap-3" style="max-width:960px;">
-            <span class="brand-emblem">ว32</span>
-            <div>
-              <div class="fw-bold fs-6 lh-sm">รายวิชาการออกแบบและเทคโนโลยี 2 (ว32182)</div>
-              <div class="small opacity-75">ชั้นมัธยมศึกษาปีที่ 5 | โรงเรียนบางสวรรค์วิทยาคม</div>
+            <span class="brand-emblem">${esc(cm.badgeText)}</span>
+            <div class="min-w-0">
+              <div class="fw-bold fs-6 lh-sm text-truncate">${esc(cm.courseName)} (${esc(cm.courseCode)})</div>
+              <div class="small opacity-75 text-truncate">${esc(cm.semesterFullLabel)} • ${esc(cm.gradeLevel)} | ${esc(cm.schoolName)}</div>
             </div>
           </div>
         </div>
 
-        <div class="container py-4 py-sm-5 px-3" style="max-width:520px;">
+        <div class="container py-4 py-sm-5 px-3" style="max-width:540px;">
           <div class="c-card p-4 p-sm-5">
-            <h4 class="fw-bold mb-1" style="color:var(--navy);">เข้าสู่ห้องเรียนออนไลน์ ว32182</h4>
-            <p class="text-muted small mb-4">ไม่ต้องเชื่อมโยงบัญชี Google — ยืนยันตัวตน 3 ขั้นตอนแล้วระบบจำเซสชันให้อัตโนมัติ รองรับทุกเบราว์เซอร์และทุกอุปกรณ์</p>
+            <h4 class="fw-bold mb-1" style="color:var(--navy);">เข้าสู่ห้องเรียนออนไลน์ ${esc(cm.courseCode)}</h4>
+            <p class="text-muted small mb-3">ไม่ต้องเชื่อมโยงบัญชี Google — ยืนยันตัวตน 3 ขั้นตอนแล้วระบบจำเซสชันให้อัตโนมัติ รองรับทุกเบราว์เซอร์และทุกอุปกรณ์</p>
+
+            ${activeCourses.length > 1 && (st === 1 || st === 'teacher') ? `
+              <div class="course-term-strip mb-3">
+                <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+                  <span class="small fw-bold" style="color:var(--navy-dark);">🏫 เลือกรายวิชา / ปีการศึกษา / ภาคเรียน</span>
+                  <span class="badge badge-soft-ok">${activeCourses.length} รายวิชา</span>
+                </div>
+                ${termList.length > 1 ? `
+                  <div class="d-flex flex-wrap gap-1 mb-2">
+                    <button type="button" class="filter-pill ${app.loginTermFilter === 'all' ? 'active' : ''}" style="font-size:0.75rem; padding:3px 10px;" onclick="app.loginTermFilter='all'; render();">ทุกภาคเรียน</button>
+                    ${termList.map(tm => `
+                      <button type="button" class="filter-pill ${app.loginTermFilter === tm ? 'active' : ''}" style="font-size:0.75rem; padding:3px 10px;" onclick="app.loginTermFilter='${esc(tm)}'; render();">เทอม ${esc(tm)}</button>
+                    `).join('')}
+                  </div>` : ''}
+                <select id="loginCourseSelect" class="form-select form-select-sm fw-semibold" onchange="switchActiveCourse(this.value)">
+                  ${effectiveOpts.map(c => `<option value="${esc(c.courseId)}" ${c.courseId === cm.courseId ? 'selected' : ''}>[${esc(c.courseCode)}] ${esc(c.courseName)} • ${esc(c.gradeLevel)} (${esc(c.semesterFullLabel)})</option>`).join('')}
+                </select>
+              </div>
+            ` : `
+              <div class="course-term-strip mb-3 small">
+                <div class="fw-bold" style="color:var(--navy-dark);">📅 ${esc(cm.semesterFullLabel)}</div>
+                <div class="text-muted">📘 ${esc(cm.courseCode)} • ${esc(cm.courseName)} (${esc(cm.gradeLevel)})</div>
+              </div>
+            `}
 
             ${st !== 'teacher' ? `
               <div class="step-bar">
@@ -1867,7 +2266,7 @@
                   <input id="step1StudentId" type="text" inputmode="numeric" autocomplete="off"
                     class="form-control form-control-lg text-center fw-bold" style="letter-spacing:2px;"
                     value="${esc(app.loginStudentId)}" placeholder="เช่น 13509" required>
-                  <div class="form-text text-center">ใช้รหัสประจำตัวนักเรียน 5 หลักตามทะเบียนชั้น ม.5</div>
+                  <div class="form-text text-center">ใช้รหัสประจำตัวนักเรียน 5 หลักตามทะเบียนรายวิชา ${esc(cm.courseCode)}</div>
                 </div>
                 <div class="d-grid mt-4">
                   <button type="submit" class="btn btn-navy btn-lg" ${app.loginBusy ? 'disabled' : ''}>
@@ -1894,7 +2293,7 @@
                 <div class="room-grid mb-4">
                   ${app.loginRooms.map(r => `
                     <button type="button" class="room-btn ${app.loginSelectedRoom === r ? 'selected' : ''}"
-                      onclick="app.loginSelectedRoom='${r}'; app.loginError=''; render();">${esc(r)}</button>
+                      onclick="app.loginSelectedRoom='${esc(r)}'; app.loginError=''; render();">${esc(r)}</button>
                   `).join('')}
                 </div>
                 <div class="d-flex gap-2">
@@ -1940,7 +2339,7 @@
             ${st === 'teacher' ? `
               <form onsubmit="handleTeacherLoginSubmit(event)">
                 <div class="p-2 px-3 rounded-2 border mb-3 small fw-bold" style="background:var(--navy-soft); color:var(--navy);">
-                  👨‍🏫 เข้าสู่ระบบโหมดครูผู้สอน (Teacher Console)
+                  👨‍🏫 เข้าสู่ระบบโหมดครูผู้สอน (Teacher Studio)
                 </div>
                 <div class="mb-3">
                   <label class="form-label small fw-semibold">รหัสครูผู้สอน</label>
@@ -1960,8 +2359,8 @@
             ` : ''}
 
             <div class="mt-4 pt-3 border-top text-center small text-muted">
-              ครูผู้สอน: นายธวัชชัย สังข์เทวฤทธิ์ (ครูชำนาญการ)<br>
-              โรงเรียนบางสวรรค์วิทยาคม
+              ครูผู้สอน: ${esc(cm.teacherName)}<br>
+              ${esc(cm.schoolName)}
             </div>
           </div>
         </div>
@@ -1971,6 +2370,7 @@
     function renderExamFocusView() {
       const es = app.examSession;
       const ex = es.exam;
+      const isTrial = ex.mode === 'trial';
       const m = Math.floor(Math.max(0, es.remainingSec) / 60);
       const s = Math.max(0, es.remainingSec) % 60;
       const mcqDone = Object.keys(es.answers).length;
@@ -1981,7 +2381,10 @@
         <div class="classic-topbar py-2 px-3">
           <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2" style="max-width:1000px;">
             <div class="min-w-0">
-              <div class="fw-bold small text-truncate">${esc(ex.name)}</div>
+              <div class="d-flex align-items-center gap-2 flex-wrap">
+                <span class="badge ${isTrial ? 'bg-warning text-dark' : 'bg-light text-dark'}">${isTrial ? '🧪 ทดลองสอบ (1/1)' : '🎯 สอบจริง (ครั้งที่ ' + (ex.attemptNo || 1) + '/' + (ex.maxAttempts || 2) + ')'}</span>
+                <span class="fw-bold small text-truncate">${esc(ex.name)}</span>
+              </div>
               <div class="small opacity-75" style="font-size:0.78rem;">${esc(app.session.studentName)} (${esc(app.session.room)} เลขที่ ${app.session.number})</div>
             </div>
             <span id="liveTimerText" class="badge ${es.remainingSec <= 120 ? 'bg-danger text-white' : 'bg-warning text-dark'} px-3 py-2 timer-pill">
@@ -1991,6 +2394,10 @@
         </div>
 
         <div class="container py-4 px-3 no-select" style="max-width:1000px;" oncontextmenu="return false;" oncopy="return false;">
+          ${isTrial ? `
+            <div class="alert alert-warning py-2 px-3 small mb-3">
+              🧪 <strong>โหมดทดลองสอบ (1 ครั้ง):</strong> คะแนนจากการทดลองสอบใช้สำหรับฝึกซ้อมและดูแนวข้อสอบเท่านั้น <strong>ไม่นับรวมเข้าเกรดจริง</strong>
+            </div>` : ''}
           <div class="c-card p-3 mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
             <div class="d-flex flex-wrap gap-2">
               ${es.questions.length > 0 ? `
@@ -2146,6 +2553,7 @@
     function renderHomeTab() {
       const b = app.boot;
       const s = app.session;
+      const cm = getCurrentCourseMeta();
       const readCnt = (b.readKnowledge || []).length;
       const actCnt = Object.values(b.learningSubs || {}).filter(x => x.type === 'ACTIVITY').length;
       const wsCnt = Object.values(b.learningSubs || {}).filter(x => x.type === 'WORKSHEET').length;
@@ -2156,9 +2564,9 @@
         <div class="c-card p-4 mb-4">
           <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
             <div>
-              <div class="small fw-bold text-uppercase" style="color:var(--gold);">รายวิชาการออกแบบและเทคโนโลยี 2 (ว32182) • ภาคเรียนที่ 1/2569</div>
+              <div class="small fw-bold text-uppercase" style="color:var(--gold);">${esc(cm.courseName)} (${esc(cm.courseCode)}) • ${esc(cm.semesterFullLabel)}</div>
               <h4 class="fw-bold mb-1 mt-1" style="color:var(--navy);">ยินดีต้อนรับ, ${esc(s.studentName)}</h4>
-              <div class="small text-muted">รหัส ${esc(s.studentId)} • ${esc(s.room)}${s.number ? ' เลขที่ ' + s.number : ''}</div>
+              <div class="small text-muted">รหัส ${esc(s.studentId)} • ${esc(s.room)}${s.number ? ' เลขที่ ' + s.number : ''} • ${esc(cm.gradeLevel)}</div>
             </div>
             <div class="d-flex flex-wrap gap-2">
               <button class="btn btn-navy" onclick="app.activeTab='learn'; render();">📚 เข้าเรียนบทเรียน</button>
@@ -2339,7 +2747,7 @@
       return `
         <div class="mb-3">
           <h4 class="fw-bold mb-1" style="color:var(--navy);">🎯 ศูนย์การสอบและการประเมินผล</h4>
-          <div class="small text-muted">ครบทั้งข้อสอบรายชั่วโมง รายหน่วย กลางภาค และปลายภาค — รองรับทั้งแบบตัวเลือกและแบบเขียนตอบ</div>
+          <div class="small text-muted">สิทธิ์การเข้าสอบแต่ละชุด: <strong>🧪 ทดลองสอบ 1 ครั้ง</strong> (ฝึกซ้อมไม่นับเกรด) + <strong>🎯 สอบจริงได้ 2 ครั้ง</strong> (ยึดคะแนนสูงสุด)</div>
         </div>
 
         <div class="pill-strip mb-3">
@@ -2356,7 +2764,11 @@
           ${list.map(ex => {
             const sc = (b.examScores || {})[ex.code];
             const es = (b.essayResults || {})[ex.code];
-            const canEnter = ex.isOpen || app.session.role === 'TEACHER';
+            const att = (b.examAttempts || {})[ex.code] || { trialUsed: 0, realUsed: 0, trialScore: null, trialMax: ex.maxScore || 0 };
+            const isT = app.session.role === 'TEACHER';
+            const canEnter = ex.isOpen || isT;
+            const canTrial = canEnter && (isT || att.trialUsed < 1);
+            const canReal = canEnter && (isT || att.realUsed < 2);
             const totalMax = ex.totalMax !== undefined ? ex.totalMax : Math.round(((Number(ex.maxScore) || 0) + (Number(ex.essayMax) || 0)) * 100) / 100;
             const hasScore = Boolean(sc || (es && es.allGraded));
             const combinedScore = Math.round(((sc ? Number(sc.mcqScore) : 0) + (es && es.allGraded ? Number(es.totalScore) : 0)) * 100) / 100;
@@ -2369,22 +2781,35 @@
                       <span class="badge ${ex.isOpen ? 'badge-soft-ok' : 'badge-soft-danger'}">${ex.isOpen ? 'เปิดสอบ' : 'ปิดสอบ'}</span>
                     </div>
                     <div class="fw-bold mb-2">${esc(ex.name)}</div>
-                    <div class="d-flex flex-wrap gap-2 small text-muted mb-3">
+                    <div class="d-flex flex-wrap gap-2 small text-muted mb-2">
                       <span class="fw-bold" style="color:var(--navy);">🎯 เต็มรวม ${totalMax} คะแนน</span>
                       <span>(☑️ ปรนัย ${ex.qCount} ข้อ ${ex.maxScore} คะแนน${ex.essayMax > 0 ? ` + ✍️ เขียนตอบ ${ex.essayMax} คะแนน` : ''})</span>
                       <span>⏱ ${ex.minutes} นาที</span>
                     </div>
-                  </div>
-                  <div class="d-flex justify-content-between align-items-center pt-2 border-top gap-2">
-                    <div class="small">
-                      ${hasScore
-                        ? `<div class="fw-bold" style="color:var(--ok);">รวม ${combinedScore} / ${totalMax} คะแนน</div>
-                           <div class="text-muted" style="font-size:0.78rem;">${sc ? `ปรนัย ${sc.mcqScore}/${sc.mcqMax}` : ''}${es ? `${sc ? ' • ' : ''}เขียนตอบ ${es.allGraded ? es.totalScore + '/' + es.totalMax : 'รอตรวจ'}` : ''}</div>`
-                        : `<span class="text-muted">ยังไม่เข้าสอบ</span>`}
+                    <div class="d-flex flex-wrap gap-1 mb-3">
+                      <span class="exam-mode-pill" style="color:${att.trialUsed >= 1 ? 'var(--muted)' : 'var(--navy-dark)'};">
+                        🧪 ทดลองสอบ: ${att.trialUsed}/1${att.trialScore !== null ? ` (${att.trialScore}/${att.trialMax || ex.maxScore})` : ''}
+                      </span>
+                      <span class="exam-mode-pill" style="color:${att.realUsed >= 2 ? 'var(--ok)' : 'var(--navy-dark)'};">
+                        🎯 สอบจริง: ${att.realUsed}/2
+                      </span>
                     </div>
-                    <button class="btn btn-sm btn-navy flex-shrink-0" ${!canEnter ? 'disabled' : ''} onclick="requestStartExam('${ex.code}')">
-                      ${sc && !ex.allowRetake && app.session.role !== 'TEACHER' ? 'สอบแล้ว' : 'เข้าทำข้อสอบ →'}
-                    </button>
+                  </div>
+                  <div class="pt-2 border-top">
+                    <div class="small mb-2">
+                      ${hasScore
+                        ? `<div class="fw-bold" style="color:var(--ok);">คะแนนสอบจริงดีที่สุด: ${combinedScore} / ${totalMax} คะแนน</div>
+                           <div class="text-muted" style="font-size:0.78rem;">${sc ? `ปรนัย ${sc.mcqScore}/${sc.mcqMax}` : ''}${es ? `${sc ? ' • ' : ''}เขียนตอบ ${es.allGraded ? es.totalScore + '/' + es.totalMax : 'รอตรวจ'}` : ''}</div>`
+                        : `<span class="text-muted">ยังไม่มีผลคะแนนสอบจริง</span>`}
+                    </div>
+                    <div class="d-flex flex-wrap gap-2">
+                      <button class="btn btn-sm btn-outline-navy flex-fill" ${!canTrial ? 'disabled' : ''} onclick="requestStartExam('${ex.code}', 'trial')">
+                        ${!isT && att.trialUsed >= 1 ? '🧪 ทดลองครบ 1/1' : '🧪 ทดลองสอบ (' + Math.max(0, 1 - att.trialUsed) + '/1)'}
+                      </button>
+                      <button class="btn btn-sm btn-navy flex-fill" ${!canReal ? 'disabled' : ''} onclick="requestStartExam('${ex.code}', 'real')">
+                        ${!isT && att.realUsed >= 2 ? '✓ สอบจริงครบ 2/2' : '🎯 สอบจริง (' + Math.max(0, 2 - att.realUsed) + '/2) →'}
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>`;
@@ -2524,6 +2949,7 @@
       else if (kind === 'MCQ') item = (td.mcqBank || []).find(x => x.examCode === id1 && Number(x.qNo) === Number(id2)) || null;
       else if (kind === 'ESSAY_Q') item = (td.essayBank || []).find(x => x.examCode === id1 && Number(x.essayNo) === Number(id2)) || null;
       else if (kind === 'MEMBER') item = (td.members || []).find(x => x.studentId === id1) || null;
+      else if (kind === 'COURSE') item = (td.courses || app.courses || []).find(x => x.courseId === id1) || null;
       openTeacherModal(kind, item);
     }
 
@@ -2565,6 +2991,7 @@
               <button class="btn btn-sm btn-outline-navy" onclick="app.teacherSubTab='curriculum'; app.tcCurrType='knowledge'; openTeacherModal('KNOWLEDGE', null);">➕ เพิ่มใบความรู้ใหม่</button>
               <button class="btn btn-sm btn-outline-navy" onclick="app.teacherSubTab='curriculum'; app.tcCurrType='worksheet'; openTeacherModal('WORKSHEET', null);">➕ เพิ่มใบงานใหม่</button>
               <button class="btn btn-sm btn-outline-navy" onclick="app.teacherSubTab='assessments'; app.tcExamView='questions'; render();">🗂️ จัดการคลังข้อสอบ (${allMcqs.length + allEssayBank.length})</button>
+              <button class="btn btn-sm btn-outline-navy" onclick="openCourseCreateModal(null)">🏫 เพิ่มรายวิชา / เปิดภาคเรียนใหม่</button>
               <button class="btn btn-sm btn-outline-navy" onclick="exportTeacherGradebookCsv()">📥 ส่งออกคะแนน CSV</button>
             </div>
           </div>
@@ -2580,7 +3007,7 @@
 
           <div class="c-card overflow-hidden">
             <div class="c-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-              <span>🏫 สถิติความก้าวหน้าและคะแนนเฉลี่ยแยกตามห้องเรียน (ม.5/1–ม.5/7)</span>
+              <span>🏫 สถิติความก้าวหน้าและคะแนนเฉลี่ยแยกตามห้องเรียน (${roomStats.length} ห้อง)</span>
               <button class="btn btn-sm btn-outline-navy" ${app.tcBusy ? 'disabled' : ''} onclick="recalcAllSummaries()">🔄 คำนวณสรุปคะแนน 100 ใหม่</button>
             </div>
             <div class="table-responsive">
@@ -2666,7 +3093,7 @@
               <div class="col-6 col-md-3">
                 <select class="form-select form-select-sm" onchange="app.tcGradeRoom=this.value; render();">
                   <option value="all">ทุกห้องเรียน</option>
-                  ${['ม.5/1','ม.5/2','ม.5/3','ม.5/4','ม.5/5','ม.5/6','ม.5/7'].map(r => `<option value="${r}" ${app.tcGradeRoom === r ? 'selected' : ''}>${r}</option>`).join('')}
+                  ${(td.rooms && td.rooms.length ? td.rooms : ['ม.5/1','ม.5/2','ม.5/3','ม.5/4','ม.5/5','ม.5/6','ม.5/7']).map(r => `<option value="${esc(r)}" ${app.tcGradeRoom === r ? 'selected' : ''}>${esc(r)}</option>`).join('')}
                 </select>
               </div>
               <div class="col-6 col-md-4">
@@ -3085,7 +3512,7 @@
               <div class="col-6 col-sm-4">
                 <select class="form-select form-select-sm" onchange="app.memberRoomFilter=this.value; render();">
                   <option value="all" ${app.memberRoomFilter === 'all' ? 'selected' : ''}>ทุกห้องเรียน (${allMembers.length} คน)</option>
-                  ${['ม.5/1','ม.5/2','ม.5/3','ม.5/4','ม.5/5','ม.5/6','ม.5/7','ครูผู้สอน'].map(r => `<option value="${r}" ${app.memberRoomFilter === r ? 'selected' : ''}>${r}</option>`).join('')}
+                  ${((td.rooms && td.rooms.length ? td.rooms : ['ม.5/1','ม.5/2','ม.5/3','ม.5/4','ม.5/5','ม.5/6','ม.5/7'])).concat(['ครูผู้สอน']).map(r => `<option value="${esc(r)}" ${app.memberRoomFilter === r ? 'selected' : ''}>${esc(r)}</option>`).join('')}
                 </select>
               </div>
               <div class="col-6 col-sm-4">
@@ -3153,7 +3580,97 @@
       }
 
       // ---------------------------------------------------------------------
-      // Workspace 6: ตั้งค่าระบบ & บัญชีครูผู้สอน
+      // Workspace 6: จัดการรายวิชา ปีการศึกษา และภาคเรียน
+      // ---------------------------------------------------------------------
+      else if (app.teacherSubTab === 'courses') {
+        const cm = getCurrentCourseMeta();
+        const allCourses = (Array.isArray(td.courses) && td.courses.length ? td.courses : (app.courses || [cm]));
+        const years = [...new Set(allCourses.map(c => c.academicYear))].sort((a, b) => Number(b) - Number(a));
+        const filteredCourses = allCourses.filter(c => {
+          if (app.tcCourseYearFilter !== 'all' && String(c.academicYear) !== String(app.tcCourseYearFilter)) return false;
+          if (app.tcCourseSemFilter !== 'all' && String(c.semester) !== String(app.tcCourseSemFilter)) return false;
+          if (app.tcCourseStatusFilter !== 'all' && String(c.status) !== String(app.tcCourseStatusFilter)) return false;
+          return true;
+        });
+
+        workspaceHtml = `
+          <div class="tc-toolbar mb-3">
+            <div class="row g-2 align-items-center">
+              <div class="col-6 col-md-3">
+                <select class="form-select form-select-sm" onchange="app.tcCourseYearFilter=this.value; render();">
+                  <option value="all" ${app.tcCourseYearFilter === 'all' ? 'selected' : ''}>ทุกปีการศึกษา</option>
+                  ${years.map(y => `<option value="${esc(y)}" ${app.tcCourseYearFilter === y ? 'selected' : ''}>ปีการศึกษา ${esc(y)}</option>`).join('')}
+                </select>
+              </div>
+              <div class="col-6 col-md-3">
+                <select class="form-select form-select-sm" onchange="app.tcCourseSemFilter=this.value; render();">
+                  <option value="all" ${app.tcCourseSemFilter === 'all' ? 'selected' : ''}>ทุกภาคเรียน</option>
+                  <option value="1" ${app.tcCourseSemFilter === '1' ? 'selected' : ''}>ภาคเรียนที่ 1</option>
+                  <option value="2" ${app.tcCourseSemFilter === '2' ? 'selected' : ''}>ภาคเรียนที่ 2</option>
+                  <option value="3" ${app.tcCourseSemFilter === '3' ? 'selected' : ''}>ภาคฤดูร้อน</option>
+                </select>
+              </div>
+              <div class="col-6 col-md-3">
+                <select class="form-select form-select-sm" onchange="app.tcCourseStatusFilter=this.value; render();">
+                  <option value="all" ${app.tcCourseStatusFilter === 'all' ? 'selected' : ''}>ทุกสถานะ (${allCourses.length})</option>
+                  <option value="ACTIVE" ${app.tcCourseStatusFilter === 'ACTIVE' ? 'selected' : ''}>🟢 เปิดสอน</option>
+                  <option value="HIDDEN" ${app.tcCourseStatusFilter === 'HIDDEN' ? 'selected' : ''}>⚪ ซ่อน/เตรียมสอน</option>
+                  <option value="ARCHIVED" ${app.tcCourseStatusFilter === 'ARCHIVED' ? 'selected' : ''}>📦 เก็บประวัติ</option>
+                </select>
+              </div>
+              <div class="col-6 col-md-3 text-end">
+                <button class="btn btn-sm btn-navy w-100" onclick="openCourseCreateModal(null)">+ เพิ่มรายวิชา / เทอมใหม่</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="row g-3">
+            ${filteredCourses.length === 0 ? '<div class="col-12"><div class="c-card p-4 text-center text-muted small">ไม่พบรายวิชาที่ตรงกับตัวกรอง</div></div>' : filteredCourses.map(c => {
+              const isCur = c.courseId === cm.courseId;
+              const isPrimaryRow = c.courseId === 'W32182_2569_1';
+              const stPill = c.status === 'ARCHIVED'
+                ? '<span class="badge bg-secondary-subtle text-secondary">📦 เก็บประวัติ</span>'
+                : (c.status === 'HIDDEN' ? '<span class="badge bg-warning-subtle text-warning-emphasis">⚪ ซ่อนชั่วคราว</span>' : '<span class="badge badge-soft-ok">🟢 เปิดสอน</span>');
+              return `
+                <div class="col-md-6">
+                  <div class="tc-item-card h-100 d-flex flex-column justify-content-between ${isCur ? 'border-success shadow-sm' : ''}" style="${isCur ? 'outline:2px solid var(--navy); background:rgba(240,253,244,0.9);' : ''}">
+                    <div>
+                      <div class="d-flex flex-wrap justify-content-between align-items-center gap-1 mb-2">
+                        <div class="d-flex flex-wrap align-items-center gap-1">
+                          <span class="badge badge-soft-navy font-monospace">${esc(c.courseCode)}</span>
+                          <span class="badge badge-soft-warn">📅 ${esc(c.semesterFullLabel)}</span>
+                          ${stPill}
+                        </div>
+                        <div class="d-flex gap-1">
+                          ${c.isDefault ? '<span class="badge bg-warning text-dark">⭐ วิชาหลัก</span>' : ''}
+                          ${isCur ? '<span class="badge badge-soft-ok">✓ กำลังจัดการ</span>' : ''}
+                        </div>
+                      </div>
+                      <div class="fw-bold mb-1" style="color:var(--navy-dark);">${esc(c.courseName)}</div>
+                      <div class="small text-muted mb-2">${esc(c.gradeLevel)} • ${esc(c.creditsHours)}</div>
+                      <div class="small text-muted mb-2">👨‍🏫 ${esc(c.teacherName)} • 🏫 ${esc(c.schoolName)}</div>
+                    </div>
+                    <div class="pt-2 border-top d-flex flex-wrap justify-content-between align-items-center gap-1">
+                      <div class="d-flex flex-wrap gap-1">
+                        ${!isCur ? `<button class="btn btn-sm btn-navy py-1 px-2" onclick="switchActiveCourse('${esc(c.courseId)}')">🎯 เข้าจัดการวิชานี้</button>` : '<span class="small fw-semibold px-2" style="color:var(--ok);">กำลังเปิดใช้งาน</span>'}
+                        <button class="btn btn-sm btn-outline-navy py-1 px-2" onclick="openCourseCloneModal('${esc(c.courseId)}')">📋 สำเนาขึ้นเทอมใหม่</button>
+                      </div>
+                      <div class="d-flex flex-wrap gap-1">
+                        ${!c.isDefault ? `<button class="btn btn-sm btn-outline-warning text-dark py-1 px-2" title="ตั้งเป็นวิชาหลักเริ่มต้น" onclick="setTcDefaultCourse('${esc(c.courseId)}')">⭐</button>` : ''}
+                        ${c.sheetUrl ? `<a href="${esc(c.sheetUrl)}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-success py-1 px-2" title="เปิด Google Sheet ของวิชานี้">📊 ↗</a>` : ''}
+                        <button class="btn btn-sm btn-outline-navy py-1 px-2" onclick="openTeacherModalById('COURSE', '${esc(c.courseId)}')">✏️ แก้ไข</button>
+                        ${!c.isDefault && !isPrimaryRow ? `<button class="btn btn-sm btn-outline-danger py-1 px-2" onclick="deleteTcCourse('${esc(c.courseId)}', '${esc(c.courseCode)}')">🗑️</button>` : ''}
+                      </div>
+                    </div>
+                  </div>
+                </div>`;
+            }).join('')}
+          </div>
+        `;
+      }
+
+      // ---------------------------------------------------------------------
+      // Workspace 7: ตั้งค่าระบบ & บัญชีครูผู้สอน
       // ---------------------------------------------------------------------
       else if (app.teacherSubTab === 'settings') {
         const s = app.session || {};
@@ -3209,7 +3726,7 @@
                 <div class="row g-3 align-items-end">
                   <div class="col-md-6">
                     <label class="form-label small fw-semibold">ข้อความแนะนำตัว / ช่องทางติดต่อครูผู้สอน</label>
-                    <textarea id="bioInput" rows="2" class="form-control form-control-sm" placeholder="เช่น ครูผู้สอนรายวิชา ว32182 ห้องปฏิบัติการคอมพิวเตอร์ 1">${esc(s.bio || '')}</textarea>
+                    <textarea id="bioInput" rows="2" class="form-control form-control-sm" placeholder="เช่น ครูผู้สอนรายวิชา ห้องปฏิบัติการคอมพิวเตอร์ 1">${esc(s.bio || '')}</textarea>
                     <button class="btn btn-navy btn-sm mt-2 px-3" onclick="saveProfileBio()">บันทึกข้อมูลครูผู้สอน</button>
                   </div>
                   <div class="col-md-6">
@@ -3226,14 +3743,15 @@
       }
 
       const sheetHref = 'https://docs.google.com/spreadsheets/d/' + encodeURIComponent(td.spreadsheetId || '1ynukNNbL-VNz2pf8kLTPiLGYpQYNlhL2ekQk5RTpqdQ') + '/edit';
+      const cmHero = getCurrentCourseMeta();
 
       if (app.teacherSubTab === 'overview') {
         return `
           <div class="tc-hero mb-3">
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
               <div>
-                <div class="small opacity-75 fw-semibold">BANG SAWAN WITTAYAKHOM • ว32182 TEACHER STUDIO</div>
-                <h4 class="fw-bold mb-1">👨‍🏫 ศูนย์ควบคุมและจัดการรายวิชา (Teacher Studio)</h4>
+                <div class="small opacity-75 fw-semibold">${esc(cmHero.courseCode)} • ${esc(cmHero.semesterFullLabel)} • ${esc(cmHero.gradeLevel)}</div>
+                <h4 class="fw-bold mb-1">👨‍🏫 ศูนย์ควบคุม: ${esc(cmHero.courseName)}</h4>
                 <div class="small opacity-75">จัดการบทเรียน • ใบงาน • แบบทดสอบ & คลังข้อสอบ • ตรวจงานความเร็วสูง • สมุดพกคะแนน 100</div>
               </div>
               <div class="d-flex flex-wrap gap-2">
@@ -3275,6 +3793,7 @@
         curriculum: { title: '📚 จัดการบทเรียน & ใบงาน', sub: 'เพิ่ม แก้ไข เปิด-ปิดเผยแพร่ ใบความรู้ ใบงาน ใบกิจกรรม และคำอธิบายหน่วยการเรียนรู้' },
         assessments: { title: '🎯 แบบทดสอบ & คลังข้อสอบ', sub: 'ตั้งค่าชุดข้อสอบรายชั่วโมง/หน่วย/กลางภาค/ปลายภาค และจัดการคลังข้อสอบปรนัย-เขียนตอบ' },
         gradebook: { title: '📈 สมุดพกคะแนน 100 & ทะเบียนนักเรียน', sub: 'ติดตามคะแนนรวม 100 รายบุคคล (ปรนัย 65 + เขียนตอบ 35) จัดการรายชื่อ และส่งออก CSV' },
+        courses: { title: '🏫 จัดการรายวิชา ปีการศึกษา และภาคเรียน', sub: 'เพิ่มรายวิชาใหม่ สำเนาหลักสูตรขึ้นภาคเรียน/ปีการศึกษาใหม่ สลับวิชาที่กำลังจัดการ และเก็บประวัติรายวิชาเดิม' },
         settings: { title: '🛠️ ตั้งค่าระบบ & บัญชีครูผู้สอน', sub: 'เปลี่ยนรหัสผ่านโหมดครู ซ่อมแซมโครงสร้าง Google Sheets และจัดการเซสชันอุปกรณ์' }
       };
       const wsMeta = wsMetaMap[app.teacherSubTab] || wsMetaMap.grading;
@@ -3523,7 +4042,13 @@
               </select></div>
             </div>
             <div class="row g-2 mb-2">
-              <div class="col-6"><label class="form-label small fw-semibold mb-1">ห้องเรียน *</label><select id="tcMemRoom" class="form-select form-select-sm">${['ม.5/1','ม.5/2','ม.5/3','ม.5/4','ม.5/5','ม.5/6','ม.5/7','ครูผู้สอน'].map(r => `<option value="${r}" ${(d.room||'ม.5/1')===r?'selected':''}>${r}</option>`).join('')}</select></div>
+              <div class="col-6">
+                <label class="form-label small fw-semibold mb-1">ห้องเรียน *</label>
+                <input id="tcMemRoom" list="tcMemRoomList" class="form-control form-control-sm" value="${esc(d.room || ((app.teacherData && app.teacherData.rooms && app.teacherData.rooms[0]) || 'ม.5/1'))}" required placeholder="เช่น ม.5/1 หรือ ม.4/1">
+                <datalist id="tcMemRoomList">
+                  ${((app.teacherData && app.teacherData.rooms) || ['ม.5/1','ม.5/2','ม.5/3','ม.5/4','ม.5/5','ม.5/6','ม.5/7']).concat(['ครูผู้สอน']).map(r => `<option value="${esc(r)}"></option>`).join('')}
+                </datalist>
+              </div>
               <div class="col-6"><label class="form-label small fw-semibold mb-1">เลขที่</label><input id="tcMemNum" type="number" min="0" class="form-control form-control-sm" value="${Number(d.number) || ''}"></div>
             </div>
             <div class="mb-2"><label class="form-label small fw-semibold mb-1">ชื่อ–นามสกุล *</label><input id="tcMemName" class="form-control form-control-sm" value="${esc(d.studentName || '')}" required></div>
@@ -3532,6 +4057,137 @@
             <div class="d-flex justify-content-end gap-2 pt-2 border-top">
               <button type="button" class="btn btn-outline-secondary btn-sm" onclick="closeTeacherModal()">ยกเลิก</button>
               <button type="submit" class="btn btn-navy btn-sm px-4" ${app.tcBusy ? 'disabled' : ''}>บันทึกข้อมูลสมาชิก</button>
+            </div>
+          </form>
+        `;
+      } else if (m.kind === 'COURSE') {
+        maxW = '760px';
+        const coursesList = (app.teacherData && app.teacherData.courses) || (app.courses || []);
+        const dbMode = d.dbMode || 'new_blank';
+        const sem = String(d.semester || '1');
+        const st = String(d.status || 'ACTIVE');
+        const defCourse = getCurrentCourseMeta();
+        title = m.isNew ? '🏫 เพิ่มรายวิชา / เปิดภาคเรียนใหม่' : '✏️ แก้ไขข้อมูลรายวิชา (' + esc(d.courseCode) + ' • ' + esc(d.semesterLabelShort) + ')';
+        body = `
+          <form onsubmit="submitTcCourseForm(event)" class="p-3 p-sm-4 overflow-auto">
+            <div class="row g-2 mb-2">
+              <div class="col-6 col-sm-3">
+                <label class="form-label small fw-semibold mb-1">ปีการศึกษา (พ.ศ.) *</label>
+                <input id="tcCourseYear" type="text" pattern="\\d{4}" maxlength="4" class="form-control form-control-sm fw-bold" value="${esc(d.academicYear || '2569')}" required placeholder="2569">
+              </div>
+              <div class="col-6 col-sm-4">
+                <label class="form-label small fw-semibold mb-1">ภาคเรียน *</label>
+                <select id="tcCourseSem" class="form-select form-select-sm">
+                  <option value="1" ${sem === '1' ? 'selected' : ''}>ภาคเรียนที่ 1</option>
+                  <option value="2" ${sem === '2' ? 'selected' : ''}>ภาคเรียนที่ 2</option>
+                  <option value="3" ${sem === '3' ? 'selected' : ''}>ภาคฤดูร้อน</option>
+                </select>
+              </div>
+              <div class="col-7 col-sm-3">
+                <label class="form-label small fw-semibold mb-1">รหัสวิชา *</label>
+                <input id="tcCourseCode" class="form-control form-control-sm fw-bold" value="${esc(d.courseCode || '')}" required placeholder="เช่น ว31182">
+              </div>
+              <div class="col-5 col-sm-2">
+                <label class="form-label small fw-semibold mb-1">ตัวย่อโลโก้</label>
+                <input id="tcCourseBadge" maxlength="4" class="form-control form-control-sm text-center fw-bold" value="${esc(d.badgeText || '')}" placeholder="ว31">
+              </div>
+            </div>
+
+            <div class="mb-2">
+              <label class="form-label small fw-semibold mb-1">ชื่อรายวิชา *</label>
+              <input id="tcCourseName" class="form-control form-control-sm" value="${esc(d.courseName || '')}" required placeholder="เช่น รายวิชาการออกแบบและเทคโนโลยี 1">
+            </div>
+
+            <div class="row g-2 mb-2">
+              <div class="col-sm-6">
+                <label class="form-label small fw-semibold mb-1">ระดับชั้น *</label>
+                <input id="tcCourseGrade" class="form-control form-control-sm" value="${esc(d.gradeLevel || defCourse.gradeLevel || 'ชั้นมัธยมศึกษาปีที่ 5')}" required>
+              </div>
+              <div class="col-sm-6">
+                <label class="form-label small fw-semibold mb-1">หน่วยกิต / เวลาเรียน</label>
+                <input id="tcCourseCredits" class="form-control form-control-sm" value="${esc(d.creditsHours || defCourse.creditsHours || '1.0 หน่วยกิต (20 ชั่วโมง)')}">
+              </div>
+            </div>
+
+            <div class="row g-2 mb-2">
+              <div class="col-sm-6">
+                <label class="form-label small fw-semibold mb-1">ครูผู้สอน</label>
+                <input id="tcCourseTeacher" class="form-control form-control-sm" value="${esc(d.teacherName || (app.session && app.session.studentName) || defCourse.teacherName)}">
+              </div>
+              <div class="col-sm-6">
+                <label class="form-label small fw-semibold mb-1">โรงเรียน</label>
+                <input id="tcCourseSchool" class="form-control form-control-sm" value="${esc(d.schoolName || defCourse.schoolName || 'โรงเรียนบางสวรรค์วิทยาคม')}">
+              </div>
+            </div>
+
+            <div class="row g-2 align-items-center mb-3">
+              <div class="col-sm-6">
+                <label class="form-label small fw-semibold mb-1">สถานะการเปิดใช้งาน</label>
+                <select id="tcCourseStatus" class="form-select form-select-sm" ${d.isDefault ? 'disabled' : ''}>
+                  <option value="ACTIVE" ${st === 'ACTIVE' ? 'selected' : ''}>🟢 เปิดสอน (นักเรียนเข้าเรียน/สอบได้)</option>
+                  <option value="HIDDEN" ${st === 'HIDDEN' ? 'selected' : ''}>⚪ ซ่อนชั่วคราว (เตรียมหลักสูตร/ครูเห็นเท่านั้น)</option>
+                  <option value="ARCHIVED" ${st === 'ARCHIVED' ? 'selected' : ''}>📦 เก็บประวัติ (ปิดภาคเรียน/ดูย้อนหลัง)</option>
+                </select>
+              </div>
+              <div class="col-sm-6 pt-sm-4">
+                <div class="form-check">
+                  <input id="tcCourseDefault" type="checkbox" class="form-check-input" ${d.isDefault ? 'checked disabled' : ''}>
+                  <label class="form-check-label small fw-semibold" for="tcCourseDefault">⭐ ตั้งเป็นรายวิชาหลักเริ่มต้น</label>
+                </div>
+              </div>
+            </div>
+
+            ${m.isNew ? `
+              <div class="p-3 rounded-3 border mb-3" style="background:rgba(248,250,252,0.85);">
+                <div class="small fw-bold mb-2" style="color:var(--navy-dark);">🗄️ รูปแบบการสร้างฐานข้อมูล Google Sheets บนคลาวด์</div>
+                <div class="d-flex flex-column gap-2 mb-2">
+                  <label class="db-mode-opt ${dbMode === 'new_blank' ? 'active' : ''}" onclick="setCourseModalDbMode('new_blank')">
+                    <input type="radio" name="tcCourseDbMode" value="new_blank" ${dbMode === 'new_blank' ? 'checked' : ''} class="form-check-input me-2">
+                    <span><strong>✨ สร้าง Google Sheet ใหม่ (รายวิชาว่างเริ่มต้น 4 หน่วย)</strong><br><span class="text-muted" style="font-size:0.78rem;">เหมาะสำหรับสร้างรายวิชาใหม่ เช่น ว31182 พร้อมโครงสร้างชีตครบชุด</span></span>
+                  </label>
+                  <label class="db-mode-opt ${dbMode === 'clone_course' ? 'active' : ''}" onclick="setCourseModalDbMode('clone_course')">
+                    <input type="radio" name="tcCourseDbMode" value="clone_course" ${dbMode === 'clone_course' ? 'checked' : ''} class="form-check-input me-2">
+                    <span><strong>📋 สร้าง Google Sheet ใหม่ + สำเนาบทเรียน/ข้อสอบจากวิชาเดิม</strong><br><span class="text-muted" style="font-size:0.78rem;">เหมาะสำหรับเปิดภาคเรียนหรือปีการศึกษาใหม่โดยล้างคะแนนส่งงานเดิมให้เริ่ม 0 ใหม่</span></span>
+                  </label>
+                  <label class="db-mode-opt ${dbMode === 'existing_sheet' ? 'active' : ''}" onclick="setCourseModalDbMode('existing_sheet')">
+                    <input type="radio" name="tcCourseDbMode" value="existing_sheet" ${dbMode === 'existing_sheet' ? 'checked' : ''} class="form-check-input me-2">
+                    <span><strong>🔗 เชื่อมต่อไฟล์ Google Sheet ที่มีอยู่แล้ว</strong><br><span class="text-muted" style="font-size:0.78rem;">วางลิงก์หรือ Spreadsheet ID ที่มีอยู่แล้วบน Google Drive</span></span>
+                  </label>
+                </div>
+
+                ${dbMode === 'clone_course' || dbMode === 'new_blank' ? `
+                  <div class="row g-2 align-items-center mt-2 pt-2 border-top">
+                    ${dbMode === 'clone_course' ? `
+                      <div class="col-sm-7">
+                        <label class="form-label small fw-semibold mb-1">รายวิชาต้นแบบที่ต้องการสำเนา</label>
+                        <select id="tcCourseCloneSrc" class="form-select form-select-sm">
+                          ${coursesList.map(c => `<option value="${esc(c.courseId)}" ${(d.sourceCourseId || defCourse.courseId) === c.courseId ? 'selected' : ''}>${esc(c.courseCode)} • ${esc(c.courseName)} (${esc(c.semesterLabelShort)})</option>`).join('')}
+                        </select>
+                      </div>` : '<input type="hidden" id="tcCourseCloneSrc" value="' + esc(d.sourceCourseId || defCourse.courseId) + '">'}
+                    <div class="${dbMode === 'clone_course' ? 'col-sm-5 pt-sm-3' : 'col-12'}">
+                      <div class="form-check">
+                        <input id="tcCourseCopyRoster" type="checkbox" class="form-check-input" ${d.copyRoster ? 'checked' : ''}>
+                        <label class="form-check-label small fw-semibold" for="tcCourseCopyRoster">👥 คัดลอกรายชื่อนักเรียนไปด้วย</label>
+                      </div>
+                    </div>
+                  </div>
+                ` : `
+                  <div class="mt-2 pt-2 border-top">
+                    <label class="form-label small fw-semibold mb-1">ลิงก์ Google Sheets หรือ Spreadsheet ID *</label>
+                    <input id="tcCourseSheetInput" class="form-control form-control-sm font-monospace" value="${esc(d.spreadsheetInput || '')}" required placeholder="https://docs.google.com/spreadsheets/d/1xxxx.../edit">
+                  </div>
+                `}
+              </div>
+            ` : `
+              <div class="p-2 px-3 rounded-2 border small text-muted mb-3 bg-light">
+                🗄️ ฐานข้อมูลที่ผูกอยู่: <span class="font-monospace">${esc(d.spreadsheetId || '')}</span>
+                ${d.sheetUrl ? `<a href="${esc(d.sheetUrl)}" target="_blank" rel="noopener" class="ms-2 text-decoration-none fw-semibold">เปิดไฟล์ ↗</a>` : ''}
+              </div>
+            `}
+
+            <div class="d-flex justify-content-end gap-2 pt-2 border-top">
+              <button type="button" class="btn btn-outline-secondary btn-sm" onclick="closeTeacherModal()">ยกเลิก</button>
+              <button type="submit" class="btn btn-navy btn-sm px-4" ${app.tcBusy ? 'disabled' : ''}>${m.isNew ? '✨ สร้างและเปิดรายวิชา' : 'บันทึกข้อมูลรายวิชา'}</button>
             </div>
           </form>
         `;
@@ -3572,7 +4228,7 @@
                 <div class="min-w-0">
                   <div class="d-flex align-items-center gap-2 flex-wrap" style="font-size:11px; color:var(--muted);">
                     <span class="badge badge-soft-navy">ใบความรู้ ${kIdx + 1}/${allK.length}</span>
-                    <span>โรงเรียนบางสวรรค์วิทยาคม • ว32182 (ว 4.1 ม.5/1)</span>
+                    <span>${esc(getCurrentCourseMeta().schoolName)} • ${esc(getCurrentCourseMeta().courseCode)} (${esc(getCurrentCourseMeta().gradeLevel)})</span>
                   </div>
                   <div class="fw-bold text-truncate mt-1" style="color:var(--navy); font-size:0.98rem;">${esc(k.title)}</div>
                 </div>
@@ -3688,11 +4344,12 @@
 
       if (app.pwdModal) {
         const ex = app.pwdModal.exam;
+        const pMode = app.pwdModal.mode || 'real';
         html += `
           <div class="c-modal-backdrop" onclick="if(event.target===this){app.pwdModal=null; render();}">
             <div class="c-modal-box" style="max-width:420px;">
-              <div class="c-card-header">กรอกรหัสผ่านเข้าสอบ</div>
-              <form onsubmit="event.preventDefault(); launchExam('${ex.code}', document.getElementById('modalExamPwd').value);" class="p-4">
+              <div class="c-card-header">กรอกรหัสผ่านเข้าสอบ (${pMode === 'trial' ? 'ทดลองสอบ' : 'สอบจริง'})</div>
+              <form onsubmit="event.preventDefault(); launchExam('${ex.code}', document.getElementById('modalExamPwd').value, '${pMode}');" class="p-4">
                 <div class="small text-muted mb-3">${esc(ex.name)}</div>
                 <input id="modalExamPwd" type="password" class="form-control mb-3" required placeholder="รหัสผ่านที่ครูผู้สอนแจ้ง">
                 <div class="d-flex justify-content-end gap-2">
@@ -3700,6 +4357,50 @@
                   <button type="submit" class="btn btn-navy btn-sm px-4">เริ่มทำข้อสอบ</button>
                 </div>
               </form>
+            </div>
+          </div>`;
+      }
+
+      if (app.coursePickerOpen) {
+        const cm = getCurrentCourseMeta();
+        const isT = app.session && app.session.role === 'TEACHER';
+        const tdCourses = isT && app.teacherData && Array.isArray(app.teacherData.courses) ? app.teacherData.courses : null;
+        const pool = tdCourses || (Array.isArray(app.courses) && app.courses.length ? app.courses : ((app.boot && app.boot.courses) || [cm]));
+        const list = isT ? pool : pool.filter(c => c.status === 'ACTIVE');
+        html += `
+          <div class="c-modal-backdrop" onclick="if(event.target===this){app.coursePickerOpen=false; render();}">
+            <div class="c-modal-box" style="max-width:620px;">
+              <div class="c-card-header d-flex justify-content-between align-items-center">
+                <span>🏫 เลือกรายวิชา / ปีการศึกษา / ภาคเรียน</span>
+                <button type="button" class="btn btn-sm btn-outline-dark" onclick="app.coursePickerOpen=false; render();">✕</button>
+              </div>
+              <div class="p-3 p-sm-4 overflow-auto">
+                <div class="small text-muted mb-3">เลือกรายวิชาที่ต้องการเข้าศึกษาหรือจัดการคะแนน ระบบจะสลับคลังบทเรียน แบบทดสอบ และคะแนนรวมให้อัตโนมัติ</div>
+                <div class="d-flex flex-column gap-2">
+                  ${list.map(c => {
+                    const active = c.courseId === cm.courseId;
+                    return `
+                      <button type="button" class="course-card-opt text-start ${active ? 'selected' : ''}" onclick="switchActiveCourse('${esc(c.courseId)}')">
+                        <div class="d-flex justify-content-between align-items-start gap-2">
+                          <div class="min-w-0">
+                            <div class="d-flex flex-wrap align-items-center gap-1 mb-1">
+                              <span class="badge badge-soft-navy font-monospace">${esc(c.courseCode)}</span>
+                              <span class="badge badge-soft-warn">📅 ${esc(c.semesterFullLabel)}</span>
+                              ${c.status !== 'ACTIVE' ? `<span class="badge bg-secondary-subtle text-secondary">${esc(c.status)}</span>` : ''}
+                            </div>
+                            <div class="fw-bold" style="color:var(--navy-dark);">${esc(c.courseName)}</div>
+                            <div class="small text-muted">${esc(c.gradeLevel)} • ครูผู้สอน: ${esc(c.teacherName)}</div>
+                          </div>
+                          ${active ? '<span class="badge badge-soft-ok flex-shrink-0">✓ กำลังใช้งาน</span>' : '<span class="small fw-semibold flex-shrink-0" style="color:var(--navy);">เลือก →</span>'}
+                        </div>
+                      </button>`;
+                  }).join('')}
+                </div>
+                ${isT ? `
+                  <div class="mt-3 pt-3 border-top text-end">
+                    <button type="button" class="btn btn-sm btn-navy" onclick="app.coursePickerOpen=false; switchToTeacherMode('courses');">⚙️ เปิดหน้าจัดการรายวิชาและภาคเรียน</button>
+                  </div>` : ''}
+              </div>
             </div>
           </div>`;
       }
@@ -3718,8 +4419,13 @@
     function renderMainShell() {
       const s = app.session;
       const b = app.boot || {};
+      const cm = getCurrentCourseMeta();
       const isTeacher = s.role === 'TEACHER';
       const inTeacherMode = isTeacher && app.viewMode === 'teacher';
+      const allCourses = (isTeacher && app.teacherData && Array.isArray(app.teacherData.courses) && app.teacherData.courses.length)
+        ? app.teacherData.courses
+        : (Array.isArray(app.courses) && app.courses.length ? app.courses : (Array.isArray(b.courses) ? b.courses : [cm]));
+      const activeCourses = allCourses.filter(c => c.status === 'ACTIVE');
 
       let content = '';
       if (inTeacherMode) {
@@ -3760,6 +4466,7 @@
             title: 'ทะเบียนวัดผลและระบบ',
             items: [
               { id: 'gradebook', icon: '📈', label: 'สมุดพก & นักเรียน', mobLabel: 'สมุดพก', badge: '' },
+              { id: 'courses', icon: '🏫', label: 'รายวิชา & ภาคเรียน', mobLabel: 'รายวิชา', badge: allCourses.length ? (allCourses.length + ' วิชา') : '', badgeType: 'soft' },
               { id: 'settings', icon: '🛠️', label: 'ตั้งค่าระบบ & บัญชี', mobLabel: 'ตั้งค่า', badge: '' }
             ]
           }
@@ -3773,30 +4480,40 @@
           teacherGroups[2].items[0]
         ];
 
+        const stBadge = cm.status === 'ARCHIVED'
+          ? '<span class="badge bg-secondary-subtle text-secondary">เก็บประวัติ</span>'
+          : (cm.status === 'HIDDEN' ? '<span class="badge bg-warning-subtle text-warning-emphasis">ซ่อน</span>' : '<span class="badge badge-soft-ok">เปิดสอน</span>');
+
         return `
           <header class="classic-topbar py-2 px-3">
             <div class="d-flex justify-content-between align-items-center gap-2">
               <div class="d-flex align-items-center gap-2 min-w-0">
-                <span class="brand-emblem">ว32</span>
+                <span class="brand-emblem">${esc(cm.badgeText)}</span>
                 <div class="min-w-0">
-                  <div class="fw-bold text-truncate" style="font-size:0.98rem;">รายวิชาการออกแบบและเทคโนโลยี 2 (ว32182)</div>
-                  <div class="opacity-75 d-none d-sm-block" style="font-size:0.78rem;">โหมดครูผู้สอน (Teacher Studio) • โรงเรียนบางสวรรค์วิทยาคม</div>
+                  <div class="fw-bold text-truncate" style="font-size:0.98rem;">${esc(cm.courseName)} (${esc(cm.courseCode)})</div>
+                  <div class="opacity-75 d-none d-sm-block text-truncate" style="font-size:0.78rem;">โหมดครูผู้สอน • ${esc(cm.semesterFullLabel)} • ${esc(cm.schoolName)}</div>
                 </div>
               </div>
               <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                <button class="btn btn-sm text-white border border-light border-opacity-25 rounded-pill px-2 px-sm-3 text-truncate"
+                  style="max-width:170px; background:rgba(255,255,255,0.12);"
+                  title="จัดการรายวิชา ปีการศึกษา และภาคเรียน"
+                  onclick="switchToTeacherMode('courses')">
+                  📅 ${esc(cm.courseCode)} • ${esc(cm.semesterLabelShort)} ▾
+                </button>
                 <button class="btn btn-sm fw-semibold rounded-pill px-2 px-sm-3"
                   style="background:rgba(254,249,195,0.22); border:1px solid rgba(253,224,71,0.72); color:#fef9c3;"
                   onclick="switchToStudentPreview('home')">
-                  <span class="d-sm-none">👁️ มุมมอง นร.</span><span class="d-none d-sm-inline">👁️ มุมมองนักเรียน</span>
+                  <span class="d-sm-none">👁️ นร.</span><span class="d-none d-sm-inline">👁️ มุมมองนักเรียน</span>
                 </button>
                 <button class="btn btn-sm rounded-circle p-0 d-lg-none d-inline-flex align-items-center justify-content-center"
                   style="width:34px;height:34px;border:1px solid ${app.teacherSubTab === 'settings' ? '#fde047' : 'rgba(255,255,255,0.35)'};background:${app.teacherSubTab === 'settings' ? 'rgba(250,204,21,0.28)' : 'rgba(255,255,255,0.12)'};color:#fff;"
                   title="ตั้งค่าระบบและบัญชีครู"
                   onclick="switchToTeacherMode('settings')">🛠️</button>
                 <button class="btn btn-sm text-white border border-light border-opacity-25 rounded-pill px-3 text-truncate d-none d-lg-inline-flex align-items-center gap-1"
-                  style="max-width:210px;background:rgba(255,255,255,0.1);"
+                  style="max-width:170px;background:rgba(255,255,255,0.1);"
                   onclick="switchToTeacherMode('settings')">
-                  👨‍🏫 ${esc(s.studentId)} • ครูผู้สอน
+                  👨‍🏫 ${esc(s.studentId)} • ครู
                 </button>
               </div>
             </div>
@@ -3805,6 +4522,22 @@
           <div class="app-shell">
             <aside class="classic-sidebar">
               <div style="overflow-y:auto;">
+                <div class="tc-course-card mb-2">
+                  <div class="d-flex justify-content-between align-items-center gap-1 mb-1">
+                    <span class="fw-bold" style="font-size:0.72rem;color:var(--gold);">📅 ${esc(cm.semesterFullLabel)}</span>
+                    ${stBadge}
+                  </div>
+                  <div class="fw-bold small text-truncate" style="color:var(--navy-dark);">${esc(cm.courseCode)} • ${esc(cm.courseName)}</div>
+                  <div class="text-muted text-truncate" style="font-size:0.74rem;">${esc(cm.gradeLevel)}</div>
+                  ${allCourses.length > 1 ? `
+                    <select class="form-select form-select-sm mt-2" style="font-size:0.78rem;" aria-label="สลับรายวิชา" onchange="switchActiveCourse(this.value)">
+                      ${allCourses.map(c => `<option value="${esc(c.courseId)}" ${c.courseId === cm.courseId ? 'selected' : ''}>${esc(c.courseCode)} (${esc(c.semesterLabelShort)}) — ${esc(c.courseName.slice(0, 22))}${c.status !== 'ACTIVE' ? ' [' + esc(c.status) + ']' : ''}</option>`).join('')}
+                    </select>` : ''}
+                  <button type="button" class="btn btn-sm btn-outline-navy w-100 mt-2 py-1" style="font-size:0.76rem;" onclick="switchToTeacherMode('courses')">
+                    🏫 จัดการรายวิชา / เพิ่มวิชา (${allCourses.length})
+                  </button>
+                </div>
+
                 ${teacherGroups.map(g => `
                   <div class="side-group-label">${g.title}</div>
                   ${g.items.map(n => `
@@ -3816,7 +4549,7 @@
                 `).join('')}
               </div>
               <div class="pt-3 border-top">
-                <button class="side-mode-switch mb-3" onclick="switchToStudentPreview('home')">👁️ สลับดูมุมมองนักเรียน</button>
+                <button class="side-mode-switch mb-2" onclick="switchToStudentPreview('home')">👁️ สลับดูมุมมองนักเรียน</button>
                 <div class="small fw-bold text-truncate">${esc(s.studentName)}</div>
                 <div class="small text-muted text-truncate mb-2">รหัส ${esc(s.studentId)} • ครูผู้สอน</div>
                 <button class="btn btn-outline-secondary btn-sm w-100" onclick="handleLogout()">ออกจากระบบ</button>
@@ -3841,6 +4574,7 @@
       const openStudentExams = (b.exams || []).filter(e => e.isOpen).length;
       const doneLearn = (b.readKnowledge || []).length + Object.keys(b.learningSubs || {}).length;
       const totalLearn = (b.knowledge || []).length + (b.activities || []).length + (b.worksheets || []).length;
+      const canSwitchCourses = isTeacher ? allCourses.length > 1 : activeCourses.length > 1;
 
       const studentNavItems = [
         { id: 'home', icon: '🏠', label: 'หน้าหลักรายวิชา', mobLabel: 'หน้าหลัก', badge: '' },
@@ -3854,10 +4588,10 @@
         <header class="classic-topbar py-2 px-3">
           <div class="d-flex justify-content-between align-items-center gap-2">
             <div class="d-flex align-items-center gap-2 min-w-0">
-              <span class="brand-emblem">ว32</span>
+              <span class="brand-emblem">${esc(cm.badgeText)}</span>
               <div class="min-w-0">
-                <div class="fw-bold text-truncate" style="font-size:0.98rem;">รายวิชาการออกแบบและเทคโนโลยี 2 (ว32182)</div>
-                <div class="opacity-75 d-none d-sm-block" style="font-size:0.78rem;">โรงเรียนบางสวรรค์วิทยาคม | ชั้นมัธยมศึกษาปีที่ 5</div>
+                <div class="fw-bold text-truncate" style="font-size:0.98rem;">${esc(cm.courseName)} (${esc(cm.courseCode)})</div>
+                <div class="opacity-75 d-none d-sm-block text-truncate" style="font-size:0.78rem;">${esc(cm.semesterFullLabel)} • ${esc(cm.gradeLevel)} | ${esc(cm.schoolName)}</div>
               </div>
             </div>
             <div class="d-flex align-items-center gap-2 flex-shrink-0">
@@ -3865,7 +4599,13 @@
                 <button class="btn btn-sm btn-warning fw-bold rounded-pill px-2 px-sm-3 text-dark" onclick="switchToTeacherMode()">
                   👨‍🏫 กลับโหมดครู
                 </button>` : ''}
-              <button class="btn btn-sm text-white border border-light border-opacity-25 rounded-pill px-3 text-truncate" style="max-width:190px;background:rgba(255,255,255,0.1);"
+              ${canSwitchCourses ? `
+                <button class="btn btn-sm text-white border border-light border-opacity-25 rounded-pill px-2 px-sm-3"
+                  style="background:rgba(255,255,255,0.14);"
+                  onclick="app.coursePickerOpen=true; render();">
+                  ⇄ <span class="d-none d-sm-inline">สลับวิชา</span>
+                </button>` : ''}
+              <button class="btn btn-sm text-white border border-light border-opacity-25 rounded-pill px-3 text-truncate" style="max-width:170px;background:rgba(255,255,255,0.1);"
                 onclick="app.activeTab='profile'; render();">
                 👤 ${esc(s.studentId)} • ${isTeacher ? 'มุมมอง นร.' : esc(s.room)}
               </button>
@@ -3876,6 +4616,15 @@
         <div class="app-shell">
           <aside class="classic-sidebar">
             <div>
+              <div class="tc-course-card mb-2">
+                <div class="fw-bold" style="font-size:0.72rem;color:var(--gold);">📅 ${esc(cm.semesterFullLabel)}</div>
+                <div class="fw-bold small text-truncate" style="color:var(--navy-dark);">${esc(cm.courseCode)} • ${esc(cm.courseName)}</div>
+                <div class="text-muted text-truncate" style="font-size:0.74rem;">${esc(cm.gradeLevel)}</div>
+                ${canSwitchCourses ? `
+                  <button type="button" class="btn btn-sm btn-outline-navy w-100 mt-2 py-1" style="font-size:0.76rem;" onclick="app.coursePickerOpen=true; render();">
+                    ⇄ เปลี่ยนรายวิชา / ภาคเรียน
+                  </button>` : ''}
+              </div>
               ${isTeacher ? `
                 <button class="side-mode-switch mb-2" onclick="switchToTeacherMode()">👨‍🏫 ← กลับสู่โหมดครูผู้สอน</button>
                 <div class="side-group-label">มุมมองผู้เรียน (ตัวอย่าง)</div>
@@ -3899,7 +4648,7 @@
           <main class="app-main">
             ${isTeacher ? `
               <div class="student-preview-banner mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
-                <div class="small fw-semibold">👁️ <strong>กำลังแสดงผลโหมดมุมมองนักเรียน</strong> — ใช้ตรวจสอบหน้าบทเรียน ใบงาน และการทำข้อสอบเสมือนจริง</div>
+                <div class="small fw-semibold">👁️ <strong>กำลังแสดงผลโหมดมุมมองนักเรียน</strong> — วิชา ${esc(cm.courseCode)} (${esc(cm.semesterFullLabel)})</div>
                 <button class="btn btn-sm btn-navy px-3" onclick="switchToTeacherMode()">👨‍🏫 กลับสู่โหมดครูผู้สอน</button>
               </div>
             ` : ''}
