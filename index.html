@@ -1829,7 +1829,8 @@
       if (cdEl) ea.cooldownMinutes = Math.max(0, Math.min(10080, Math.floor(Number(cdEl.value) || 0)));
       const recCount = allRoomsInfo.filter(r => ea.rooms.includes(r.room)).reduce((a, b) => a + b.count, 0);
       app.examNotifyPopup = {
-        kind: 'single',
+        kind: ea.kind || 'single',
+        bulkMode: ea.bulkMode || '',
         examCode: ea.examCode,
         examName: ea.examName,
         mode: ea.mode,
@@ -1846,11 +1847,14 @@
 
     function formatEmailReportMsg(rep) {
       if (!rep) return '';
+      if (rep.needsRelayConfig) {
+        return ' • ⚠️ ยังไม่ได้ตั้งค่า BSW_MAIL_RELAY_URL / TOKEN ใน Apps Script (Script Properties)';
+      }
       if (rep.needsAuth) {
-        return ' • ⚠️ ต้องอนุญาตสิทธิ์ MailApp ใน Google Sheet (เมนูข้อ 5) ก่อนส่งอีเมล';
+        return ' • ⚠️ ต้องกดอนุญาตสิทธิ์ส่งอีเมล/UrlFetchApp ใน Apps Script (Run testSendViaSchool 1 ครั้ง)';
       }
       if (rep.sentCount > 0) {
-        return ' • 📧 แจ้งเตือนอีเมลแล้ว ' + rep.sentCount + '/' + rep.totalRecipients + ' คน' + (rep.skippedByQuota > 0 ? ' (ข้าม ' + rep.skippedByQuota + ' คน เนื่องจากโควตาหมด)' : '');
+        return ' • 📧 แจ้งเตือนนักเรียนผ่านอีเมลแล้ว ' + rep.sentCount + '/' + rep.totalRecipients + ' คน' + (rep.skippedByQuota > 0 ? ' (ข้าม ' + rep.skippedByQuota + ' คน เนื่องจากโควตาหมด)' : '');
       }
       if (rep.error) return ' • ⚠️ ส่งอีเมลไม่สำเร็จ: ' + rep.error;
       return '';
@@ -1866,14 +1870,18 @@
         callServer('teacherBulkToggleExams', {
           token: app.session.token,
           mode: pop.bulkMode,
+          scheduleMode: pop.scheduleMode,
+          startAt: pop.startAt,
+          endAt: pop.endAt,
           rooms: pop.rooms,
           sendEmail: Boolean(sendEmail)
         })
           .then(function(res) {
             app.tcBusy = false;
-            app.examNotifyPopup = null;
             if (res && res.ok) {
-              showToast('อัปเดตสถานะชุดข้อสอบทั้งหมดแล้ว' + formatEmailReportMsg(res.emailReport), (res.emailReport && res.emailReport.needsAuth) ? 'warn' : 'ok');
+              app.examNotifyPopup = null;
+              app.examAccessModal = null;
+              showToast('อัปเดตกำหนดเวลาและห้องเรียนทุกชุดสอบแล้ว' + formatEmailReportMsg(res.emailReport), (res.emailReport && (res.emailReport.needsAuth || res.emailReport.needsRelayConfig)) ? 'warn' : 'ok');
               fetchTeacherData();
               refreshBootstrap(true);
             } else {
@@ -1902,7 +1910,7 @@
             app.examNotifyPopup = null;
             app.examAccessModal = null;
             const label = pop.mode === 'trial' ? 'ทดลองสอบ' : 'สอบจริง';
-            showToast('บันทึกกำหนดเวลาและห้องเรียน (' + pop.examCode + ' • ' + label + ') แล้ว' + formatEmailReportMsg(res.emailReport), (res.emailReport && res.emailReport.needsAuth) ? 'warn' : 'ok');
+            showToast('บันทึกกำหนดเวลาและห้องเรียน (' + pop.examCode + ' • ' + label + ') แล้ว' + formatEmailReportMsg(res.emailReport), (res.emailReport && (res.emailReport.needsAuth || res.emailReport.needsRelayConfig)) ? 'warn' : 'ok');
             fetchTeacherData();
             refreshBootstrap(true);
           } else {
@@ -1925,19 +1933,19 @@
         real_only_all: 'เปิดเฉพาะโหมด "สอบจริง" ทุกชุดสอบ',
         close_all: 'ปิดการเข้าสอบทุกชุดสอบ (ทุกโหมด)'
       };
-      const allRoomsInfo = getCourseRoomsWithCounts();
-      app.examNotifyPopup = {
+      const allRooms = getCourseRoomsWithCounts().map(r => r.room);
+      app.examAccessModal = {
         kind: 'bulk',
         bulkMode: mode,
         examCode: 'ทุกชุดสอบ',
         examName: labels[mode] || mode,
-        mode: mode === 'trial_only_all' ? 'trial' : 'real',
+        mode: mode === 'trial_only_all' ? 'trial' : (mode === 'real_only_all' ? 'real' : 'both'),
         scheduleMode: mode === 'close_all' ? 'closed' : 'always',
-        startAt: '',
-        endAt: '',
-        rooms: allRoomsInfo.map(r => r.room),
-        allRoomCount: allRoomsInfo.length,
-        recipientCount: allRoomsInfo.reduce((a, b) => a + b.count, 0)
+        startAt: toIsoLocalNowPlus(0),
+        endAt: toIsoLocalNowPlus(120),
+        rooms: allRooms,
+        cooldownMinutes: 0,
+        error: ''
       };
       render();
     }
@@ -4040,6 +4048,7 @@
                               <span class="badge ${trMeta.badgeCls}" style="font-size:0.64rem;">${trMeta.label}</span>
                             </div>
                             <div class="text-truncate" style="font-size:0.69rem;color:#334155;">${esc(trMeta.sub)}</div>
+                            <div class="mt-1 fw-semibold" style="font-size:0.66rem;color:var(--navy);">📅 เปิด–ปิด / ตั้งเวลา & ห้อง ▸</div>
                           </button>
                         </div>
                         <div class="col-6">
@@ -4049,6 +4058,7 @@
                               <span class="badge ${rlMeta.badgeCls}" style="font-size:0.64rem;">${rlMeta.label}</span>
                             </div>
                             <div class="text-truncate" style="font-size:0.69rem;color:#334155;">${esc(rlMeta.sub)}</div>
+                            <div class="mt-1 fw-semibold" style="font-size:0.66rem;color:var(--navy);">📅 เปิด–ปิด / ตั้งเวลา & ห้อง ▸</div>
                           </button>
                         </div>
                       </div>
@@ -4358,10 +4368,12 @@
         const mq = td.mailQuota || null;
         const sheetUrl = td.spreadsheetId ? ('https://docs.google.com/spreadsheets/d/' + encodeURIComponent(td.spreadsheetId) + '/edit') : '#';
         const quotaBadge = !mq
-          ? `<span class="badge badge-soft-navy">กำลังตรวจสอบโควตา MailApp...</span>`
-          : (mq.needsAuth
-              ? `<span class="badge badge-soft-warn">⚠️ รออนุญาตสิทธิ์ MailApp (เมนูข้อ 5 ใน Google Sheet)</span>`
-              : `<span class="badge badge-soft-ok">✓ พร้อมส่งอีเมล • เหลือโควตาวันนี้ ${esc(mq.remaining)} ฉบับ</span>`);
+          ? `<span class="badge badge-soft-navy">กำลังตรวจสอบโควตา BSW Mail Relay...</span>`
+          : (mq.needsRelayConfig
+              ? `<span class="badge badge-soft-warn">⚠️ ยังไม่ได้ตั้งค่า BSW_Mail_Relay</span>`
+              : (mq.needsAuth
+                  ? `<span class="badge badge-soft-warn">⚠️ รออนุญาตสิทธิ์ส่งอีเมล/UrlFetchApp ใน Apps Script</span>`
+                  : `<span class="badge badge-soft-ok">✓ พร้อมส่งผ่าน BSW Mail Relay • เหลือโควตาวันนี้ ${esc(mq.remaining)} ฉบับ</span>`));
         workspaceHtml = `
           <div class="row g-3">
             <div class="col-12">
@@ -4374,11 +4386,15 @@
                   <div class="flex-shrink-0">${quotaBadge}</div>
                 </div>
 
-                ${mq && mq.needsAuth ? `
+                ${mq && mq.needsRelayConfig ? `
                   <div class="alert alert-warning py-2 px-3 small mb-3">
-                    <strong>⚠️ ยังไม่ได้อนุญาตสิทธิ์ส่งอีเมล (MailApp):</strong> กรุณาเปิดไฟล์ Google Sheet ฐานข้อมูล แล้วกดเมนู <strong>"5. อนุญาตสิทธิ์ส่งอีเมลแจ้งเตือน (MailApp)"</strong> เพียงครั้งเดียวเพื่อเปิดใช้งานการส่งอีเมลจริง (ระหว่างนี้ระบบเข้าสู่ระบบ ส่งข้อสอบ และบันทึกข้อมูลยังทำงานได้ตามปกติ)
+                    <strong>⚠️ ยังไม่ได้ตั้งค่า BSW_Mail_Relay:</strong> กรุณารันฟังก์ชัน <strong><code>setupMailRelayConfig()</code></strong> หรือเพิ่ม <code>BSW_MAIL_RELAY_URL</code> และ <code>BSW_MAIL_RELAY_TOKEN</code> ใน Project Settings → Script Properties ของ Apps Script (ระหว่างนี้ระบบเข้าสู่ระบบ ส่งข้อสอบ และบันทึกข้อมูลยังทำงานได้ตามปกติ)
                   </div>
-                ` : ''}
+                ` : (mq && mq.needsAuth ? `
+                  <div class="alert alert-warning py-2 px-3 small mb-3">
+                    <strong>⚠️ ยังไม่ได้อนุญาตสิทธิ์ส่งอีเมล (UrlFetchApp):</strong> กรุณารันฟังก์ชัน <strong><code>testSendViaSchool()</code></strong> ใน Apps Script 1 ครั้งแล้วกด Allow เพื่อเปิดใช้งานการส่งผ่าน <code>BSW_Mail_Relay (@bswschool.ac.th)</code>
+                  </div>
+                ` : '')}
 
                 <form onsubmit="submitTcEmailSettingsForm(event)">
                   <div class="row g-2 align-items-end mb-3">
@@ -4778,8 +4794,13 @@
               </div>
             </div>
             <div class="row g-2 my-2 p-2 rounded-2 border" style="background:rgba(255,255,255,0.68);">
-              <div class="col-6"><div class="form-check form-switch"><input id="tcExTrialOpen" class="form-check-input" type="checkbox" ${dTrialOpen ? 'checked' : ''}><label class="form-check-label small fw-semibold" for="tcExTrialOpen">🧪 เปิดทดลองสอบ (2 ครั้ง)</label></div></div>
-              <div class="col-6"><div class="form-check form-switch"><input id="tcExRealOpen" class="form-check-input" type="checkbox" ${dRealOpen ? 'checked' : ''}><label class="form-check-label small fw-semibold" for="tcExRealOpen">🎯 เปิดสอบจริง (2 ครั้ง)</label></div></div>
+              <div class="col-6"><div class="form-check form-switch"><input id="tcExTrialOpen" class="form-check-input" type="checkbox" ${dTrialOpen ? 'checked' : ''} onchange="if(app.tcModal && !app.tcModal.isNew){ const code=app.tcModal.data.code; closeTeacherModal(); openExamAccessModal(code, 'trial'); }"><label class="form-check-label small fw-semibold" for="tcExTrialOpen">🧪 เปิดทดลองสอบ (2 ครั้ง)</label></div></div>
+              <div class="col-6"><div class="form-check form-switch"><input id="tcExRealOpen" class="form-check-input" type="checkbox" ${dRealOpen ? 'checked' : ''} onchange="if(app.tcModal && !app.tcModal.isNew){ const code=app.tcModal.data.code; closeTeacherModal(); openExamAccessModal(code, 'real'); }"><label class="form-check-label small fw-semibold" for="tcExRealOpen">🎯 เปิดสอบจริง (2 ครั้ง)</label></div></div>
+              ${!m.isNew ? `
+                <div class="col-12 d-flex flex-wrap gap-2 pt-2 border-top">
+                  <button type="button" class="btn btn-sm btn-outline-warning text-dark fw-semibold flex-fill" onclick="closeTeacherModal(); openExamAccessModal('${esc(d.code)}', 'trial');">🧪 เปิด–ปิด/ตั้งเวลาและห้อง (ทดลองสอบ)</button>
+                  <button type="button" class="btn btn-sm btn-outline-navy fw-semibold flex-fill" onclick="closeTeacherModal(); openExamAccessModal('${esc(d.code)}', 'real');">🎯 เปิด–ปิด/ตั้งเวลาและห้อง (สอบจริง)</button>
+                </div>` : ''}
               <div class="col-6"><div class="form-check form-switch"><input id="tcExShuffle" class="form-check-input" type="checkbox" ${d.shuffle !== false ? 'checked' : ''}><label class="form-check-label small" for="tcExShuffle">สลับข้อ & ตัวเลือก</label></div></div>
               <div class="col-6"><div class="form-check form-switch"><input id="tcExShowScore" class="form-check-input" type="checkbox" ${d.showScore !== false ? 'checked' : ''}><label class="form-check-label small" for="tcExShowScore">แสดงผลคะแนนทันที</label></div></div>
               <div class="col-12 d-none"><input id="tcExRetake" type="checkbox" ${d.allowRetake ? 'checked' : ''}></div>
@@ -5250,10 +5271,13 @@
 
       if (app.examAccessModal) {
         const ea = app.examAccessModal;
+        const isBulk = ea.kind === 'bulk';
         const roomsInfo = getCourseRoomsWithCounts();
         const selSet = new Set(ea.rooms || []);
         const recCount = roomsInfo.filter(r => selSet.has(r.room)).reduce((a, b) => a + b.count, 0);
-        const modeTitle = ea.mode === 'trial' ? '🧪 โหมดทดลองสอบ (2 ครั้ง)' : '🎯 โหมดสอบจริง (2 ครั้ง)';
+        const modeTitle = isBulk
+          ? (ea.mode === 'trial' ? '🧪 โหมดทดลองสอบ (ทุกชุดสอบ)' : (ea.mode === 'real' ? '🎯 โหมดสอบจริง (ทุกชุดสอบ)' : '🧪 ทดลองสอบ + 🎯 สอบจริง (ทุกชุดสอบ)'))
+          : (ea.mode === 'trial' ? '🧪 โหมดทดลองสอบ (2 ครั้ง)' : '🎯 โหมดสอบจริง (2 ครั้ง)');
         const startPreview = ea.startAt ? formatThaiDateTimeLocal(ea.startAt) : 'ยังไม่ได้ระบุ';
         const endPreview = ea.endAt ? formatThaiDateTimeLocal(ea.endAt) : 'ไม่กำหนดเวลาปิด';
         html += `
@@ -5267,17 +5291,21 @@
                 <button type="button" class="btn btn-sm btn-outline-dark flex-shrink-0" onclick="app.examAccessModal=null; render();">✕</button>
               </div>
               <div class="p-3 p-sm-4 overflow-auto">
-                <div class="d-flex flex-wrap gap-2 mb-3">
-                  <button type="button" class="btn btn-sm flex-fill ${ea.mode === 'trial' ? 'btn-warning fw-bold text-dark' : 'btn-outline-secondary'}" onclick="switchExamAccessMode('trial')">🧪 โหมดทดลองสอบ</button>
-                  <button type="button" class="btn btn-sm flex-fill ${ea.mode === 'real' ? 'btn-navy fw-bold' : 'btn-outline-secondary'}" onclick="switchExamAccessMode('real')">🎯 โหมดสอบจริง</button>
-                </div>
+                ${!isBulk ? `
+                  <div class="d-flex flex-wrap gap-2 mb-3">
+                    <button type="button" class="btn btn-sm flex-fill ${ea.mode === 'trial' ? 'btn-warning fw-bold text-dark' : 'btn-outline-secondary'}" onclick="switchExamAccessMode('trial')">🧪 โหมดทดลองสอบ</button>
+                    <button type="button" class="btn btn-sm flex-fill ${ea.mode === 'real' ? 'btn-navy fw-bold' : 'btn-outline-secondary'}" onclick="switchExamAccessMode('real')">🎯 โหมดสอบจริง</button>
+                  </div>` : `
+                  <div class="alert alert-info py-2 px-3 small mb-3">
+                    <strong>ปรับแบบกลุ่ม:</strong> ${esc(ea.examName)} — เลือกช่วงวัน–เวลาและห้องเรียนด้านล่าง แล้วกดถัดไปเพื่อยืนยันแจ้งเตือนนักเรียนทางอีเมล
+                  </div>`}
 
                 <div class="small fw-bold mb-2" style="color:var(--navy);">1) เลือกรูปแบบการเปิด–ปิด (${modeTitle})</div>
                 <div class="d-flex flex-column gap-2 mb-3">
                   <label class="ea-radio-card ${ea.scheduleMode === 'always' ? 'active-open' : ''}">
                     <input type="radio" name="eaScheduleMode" class="form-check-input mt-1 flex-shrink-0" value="always" ${ea.scheduleMode === 'always' ? 'checked' : ''} onchange="app.examAccessModal.scheduleMode='always'; app.examAccessModal.error=''; render();">
                     <div>
-                      <div class="fw-bold" style="color:var(--navy-dark);">🟢 เปิดตลอดเวลา (ทันที)</div>
+                      <div class="fw-bold" style="color:var(--navy-dark);">🟢 เปิดสอบทันที (เปิดตลอดเวลา ไม่จำกัดวัน–เวลา)</div>
                       <div class="small text-muted">เปิดให้นักเรียนในห้องที่ติ๊กเลือกด้านล่างเข้าสอบได้ทันที โดยไม่จำกัดวัน–เวลา</div>
                     </div>
                   </label>
@@ -5285,7 +5313,7 @@
                   <label class="ea-radio-card ${ea.scheduleMode === 'scheduled' ? 'active-sched' : ''}">
                     <input type="radio" name="eaScheduleMode" class="form-check-input mt-1 flex-shrink-0" value="scheduled" ${ea.scheduleMode === 'scheduled' ? 'checked' : ''} onchange="app.examAccessModal.scheduleMode='scheduled'; app.examAccessModal.error=''; render();">
                     <div class="w-100">
-                      <div class="fw-bold" style="color:#854d0e;">📅 กำหนดช่วงวัน–เดือน–ปี และเวลา (GMT+7)</div>
+                      <div class="fw-bold" style="color:#854d0e;">📅 กำหนดช่วงวัน–เดือน–ปี และเวลา เปิด–ปิดสอบ (GMT+7)</div>
                       <div class="small text-muted">ระบบเปิด–ปิดอัตโนมัติตามเวลาประเทศไทยสำหรับห้องเรียนที่เลือก</div>
                     </div>
                   </label>
@@ -5316,7 +5344,7 @@
                   <label class="ea-radio-card ${ea.scheduleMode === 'closed' ? 'active-closed' : ''}">
                     <input type="radio" name="eaScheduleMode" class="form-check-input mt-1 flex-shrink-0" value="closed" ${ea.scheduleMode === 'closed' ? 'checked' : ''} onchange="app.examAccessModal.scheduleMode='closed'; app.examAccessModal.error=''; render();">
                     <div>
-                      <div class="fw-bold text-danger">🔴 ปิดโหมดนี้</div>
+                      <div class="fw-bold text-danger">🔴 ปิดการเข้าสอบโหมดนี้ (เฉพาะห้องที่ติ๊กเลือก)</div>
                       <div class="small text-muted">ปิดการเข้าสอบเฉพาะห้องเรียนที่ติ๊กเลือกด้านล่าง (หากติ๊กบางห้อง ห้องอื่นที่เปิดอยู่จะคงสถานะเปิดไว้)</div>
                     </div>
                   </label>
@@ -5343,46 +5371,48 @@
                   </div>
                 ` : `<div class="alert alert-light border small mb-3">ยังไม่มีรายชื่อห้องเรียนในรายวิชานี้ (ระบบจะใช้การตั้งค่ากับทุกห้อง)</div>`}
 
-                <div class="p-3 rounded-3 border mb-3" style="background:rgba(240,253,244,0.65);border-color:rgba(15,92,58,0.22) !important;">
-                  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-                    <div class="small fw-bold" style="color:var(--navy);">3) ⏱️ เว้นระยะเวลาสอบใหม่อัตโนมัติ (Cooldown ครั้งที่ 1 → 2)</div>
-                    <span class="badge badge-soft-navy">${esc(formatCooldownLabel(ea.cooldownMinutes))}</span>
-                  </div>
-                  <div class="d-flex flex-wrap gap-1 mb-2">
-                    ${[
-                      { m: 0, l: 'ไม่เว้น (0 น.)' },
-                      { m: 5, l: '5 นาที' },
-                      { m: 10, l: '10 นาที' },
-                      { m: 15, l: '15 นาที' },
-                      { m: 30, l: '30 นาที' },
-                      { m: 60, l: '1 ชม.' },
-                      { m: 1440, l: '1 วัน' }
-                    ].map(p => `<button type="button" class="btn btn-sm ${Number(ea.cooldownMinutes) === p.m ? 'btn-navy' : 'btn-outline-navy'} py-0 px-2" style="font-size:0.74rem;" onclick="if(app.examAccessModal){app.examAccessModal.cooldownMinutes=${p.m}; render();}">${p.l}</button>`).join('')}
-                  </div>
-                  <div class="row g-2 align-items-center">
-                    <div class="col-sm-6">
-                      <div class="input-group input-group-sm">
-                        <span class="input-group-text">กำหนดเอง</span>
-                        <input id="eaCooldownMin" type="number" min="0" max="10080" class="form-control" value="${esc(ea.cooldownMinutes)}" oninput="if(app.examAccessModal){app.examAccessModal.cooldownMinutes=Math.max(0,Math.min(10080,Math.floor(Number(this.value)||0)));}">
-                        <span class="input-group-text">นาที</span>
+                ${!isBulk ? `
+                  <div class="p-3 rounded-3 border mb-3" style="background:rgba(240,253,244,0.65);border-color:rgba(15,92,58,0.22) !important;">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                      <div class="small fw-bold" style="color:var(--navy);">3) ⏱️ เว้นระยะเวลาสอบใหม่อัตโนมัติ (Cooldown ครั้งที่ 1 → 2)</div>
+                      <span class="badge badge-soft-navy">${esc(formatCooldownLabel(ea.cooldownMinutes))}</span>
+                    </div>
+                    <div class="d-flex flex-wrap gap-1 mb-2">
+                      ${[
+                        { m: 0, l: 'ไม่เว้น (0 น.)' },
+                        { m: 5, l: '5 นาที' },
+                        { m: 10, l: '10 นาที' },
+                        { m: 15, l: '15 นาที' },
+                        { m: 30, l: '30 นาที' },
+                        { m: 60, l: '1 ชม.' },
+                        { m: 1440, l: '1 วัน' }
+                      ].map(p => `<button type="button" class="btn btn-sm ${Number(ea.cooldownMinutes) === p.m ? 'btn-navy' : 'btn-outline-navy'} py-0 px-2" style="font-size:0.74rem;" onclick="if(app.examAccessModal){app.examAccessModal.cooldownMinutes=${p.m}; render();}">${p.l}</button>`).join('')}
+                    </div>
+                    <div class="row g-2 align-items-center">
+                      <div class="col-sm-6">
+                        <div class="input-group input-group-sm">
+                          <span class="input-group-text">กำหนดเอง</span>
+                          <input id="eaCooldownMin" type="number" min="0" max="10080" class="form-control" value="${esc(ea.cooldownMinutes)}" oninput="if(app.examAccessModal){app.examAccessModal.cooldownMinutes=Math.max(0,Math.min(10080,Math.floor(Number(this.value)||0)));}">
+                          <span class="input-group-text">นาที</span>
+                        </div>
+                      </div>
+                      <div class="col-sm-6 small text-muted" style="font-size:0.75rem;">
+                        ล็อกเฉพาะโหมดนี้เท่านั้น (ทดลองสอบเสร็จยังกดสอบจริงต่อได้ทันที)
                       </div>
                     </div>
-                    <div class="col-sm-6 small text-muted" style="font-size:0.75rem;">
-                      ล็อกเฉพาะโหมดนี้เท่านั้น (ทดลองสอบเสร็จยังกดสอบจริงต่อได้ทันที)
-                    </div>
-                  </div>
-                  ${(() => {
-                    if (ea.scheduleMode === 'scheduled' && ea.startAt && ea.endAt && Number(ea.cooldownMinutes) > 0) {
-                      const sMs = new Date(ea.startAt).getTime();
-                      const eMs = new Date(ea.endAt).getTime();
-                      const winMin = (eMs - sMs) / 60000;
-                      if (!isNaN(winMin) && winMin > 0 && Number(ea.cooldownMinutes) >= winMin) {
-                        return `<div class="alert alert-warning py-1 px-2 small mt-2 mb-0" style="font-size:0.74rem;">⚠️ Cooldown (${ea.cooldownMinutes} นาที) ยาวกว่าช่วงเวลาเปิดสอบ (${Math.round(winMin)} นาที) — นักเรียนอาจสอบครั้งที่ 2 ไม่ทันก่อนปิดสอบ</div>`;
+                    ${(() => {
+                      if (ea.scheduleMode === 'scheduled' && ea.startAt && ea.endAt && Number(ea.cooldownMinutes) > 0) {
+                        const sMs = new Date(ea.startAt).getTime();
+                        const eMs = new Date(ea.endAt).getTime();
+                        const winMin = (eMs - sMs) / 60000;
+                        if (!isNaN(winMin) && winMin > 0 && Number(ea.cooldownMinutes) >= winMin) {
+                          return `<div class="alert alert-warning py-1 px-2 small mt-2 mb-0" style="font-size:0.74rem;">⚠️ Cooldown (${ea.cooldownMinutes} นาที) ยาวกว่าช่วงเวลาเปิดสอบ (${Math.round(winMin)} นาที) — นักเรียนอาจสอบครั้งที่ 2 ไม่ทันก่อนปิดสอบ</div>`;
+                        }
                       }
-                    }
-                    return '';
-                  })()}
-                </div>
+                      return '';
+                    })()}
+                  </div>
+                ` : ''}
 
                 ${ea.error ? `<div class="alert alert-danger py-2 px-3 small mb-3">⚠️ ${esc(ea.error)}</div>` : ''}
 
@@ -5399,10 +5429,10 @@
         const pop = app.examNotifyPopup;
         const mq = app.teacherData && app.teacherData.mailQuota;
         const modeLabel = pop.kind === 'bulk'
-          ? 'ตั้งค่าทุกชุดสอบพร้อมกัน'
+          ? (pop.mode === 'trial' ? '🧪 ทดลองสอบ (ทุกชุดสอบ)' : (pop.mode === 'real' ? '🎯 สอบจริง (ทุกชุดสอบ)' : 'ตั้งค่าทุกชุดสอบพร้อมกัน'))
           : (pop.mode === 'trial' ? '🧪 ทดลองสอบ' : '🎯 สอบจริง');
         const schLabel = pop.scheduleMode === 'always'
-          ? '🟢 เปิดตลอดเวลา'
+          ? '🟢 เปิดสอบทันที (เปิดตลอดเวลา)'
           : (pop.scheduleMode === 'closed'
               ? '🔴 ปิดการเข้าสอบ'
               : `📅 กำหนดช่วงเวลา: ${formatThaiDateTimeLocal(pop.startAt)} – ${pop.endAt ? formatThaiDateTimeLocal(pop.endAt) : 'ไม่กำหนดเวลาปิด'}`);
@@ -5411,13 +5441,13 @@
           : (pop.rooms && pop.rooms.length ? pop.rooms.join(', ') : 'ทุกห้องเรียน');
         html += `
           <div class="c-modal-backdrop" style="z-index:1095;">
-            <div class="c-modal-box" style="max-width:540px;border:2px solid var(--gold);">
+            <div class="c-modal-box" style="max-width:560px;border:2px solid var(--gold);">
               <div class="c-card-header" style="background:linear-gradient(135deg,rgba(254,249,195,0.92),rgba(209,250,229,0.85));">
-                <span>📧 ยืนยันการเปลี่ยนแปลงและแจ้งเตือนนักเรียนทางอีเมล</span>
+                <span>📢 แจ้งครูผู้สอน: ยืนยันการเปิด–ปิดสอบและแจ้งเตือนนักเรียนทางอีเมล</span>
               </div>
               <div class="p-4">
                 <div class="alert alert-warning py-2 px-3 small mb-3">
-                  <strong>บังคับแจ้งยืนยันก่อนบันทึก:</strong> การเปลี่ยนแปลงนี้จะแจ้งเตือนไปยังอีเมลนักเรียนในห้องที่เลือกอัตโนมัติในรูปแบบ <code>&lt;รหัสนักเรียน&gt;@bswschool.ac.th</code> (เช่น <code>13501@bswschool.ac.th</code>) โดยส่งแบบ <strong>BCC</strong> เพื่อคุ้มครองความเป็นส่วนตัวของนักเรียน
+                  <strong>บังคับแจ้งครูผู้สอนก่อนบันทึก:</strong> ระบบจะแจ้งเตือนนักเรียนในห้องที่เลือกผ่านอีเมลอัตโนมัติในรูปแบบ <code>&lt;รหัสนักเรียน&gt;@bswschool.ac.th</code> (เช่น <code>13501@bswschool.ac.th</code>) ผ่าน <strong>BSW Mail Relay (@bswschool.ac.th)</strong> แบบ <strong>BCC</strong> เพื่อคุ้มครองความเป็นส่วนตัวของนักเรียน
                 </div>
 
                 <div class="p-3 rounded-3 border small mb-3" style="background:rgba(255,255,255,0.82);">
@@ -5430,9 +5460,11 @@
                 </div>
 
                 <div class="small text-muted mb-3">
-                  ${!mq ? 'กำลังตรวจสอบโควตาการส่งอีเมล MailApp...' : (mq.needsAuth
-                    ? '⚠️ ขณะนี้ยังไม่ได้อนุญาตสิทธิ์ MailApp ใน Google Sheet (เมนูข้อ 5) — หากกดส่งอีเมล ระบบจะบันทึกการตั้งค่าให้สำเร็จและแจ้งให้คุณครูอนุญาตสิทธิ์ภายหลัง'
-                    : `📊 โควตา MailApp คงเหลือวันนี้: <strong>${esc(mq.remaining)}</strong> ฉบับ (ส่งแบบ BCC แบ่งกลุ่มไม่เกิน 45 คน/ชุด)`)}
+                  ${!mq ? 'กำลังตรวจสอบโควตา BSW Mail Relay (@bswschool.ac.th)...' : (mq.needsRelayConfig
+                    ? '⚠️ ยังไม่ได้ตั้งค่า BSW_MAIL_RELAY_URL / TOKEN ใน Apps Script — หากกดส่งอีเมล ระบบจะบันทึกการตั้งค่าให้สำเร็จและแจ้งเตือนให้ตั้งค่า Relay ภายหลัง'
+                    : (mq.needsAuth
+                      ? '⚠️ ยังไม่ได้อนุญาตสิทธิ์ UrlFetchApp ใน Apps Script — กรุณารัน testSendViaSchool() 1 ครั้งเพื่อเปิดใช้งานการส่งอีเมลจริง'
+                      : `📊 โควตา BSW Mail Relay (@bswschool.ac.th) คงเหลือวันนี้: <strong>${esc(mq.remaining)}</strong> ฉบับ (ส่งแบบ BCC แบ่งกลุ่มไม่เกิน 45 คน/ชุด)`))}
                 </div>
 
                 <div class="d-flex flex-column gap-2">
