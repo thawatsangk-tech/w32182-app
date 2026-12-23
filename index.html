@@ -213,6 +213,17 @@
       color: #fef9c3;
       transform: translateY(-1px);
     }
+    .btn-navy:disabled, .btn-navy.disabled {
+      background: linear-gradient(135deg, #64748b 0%, #475569 100%);
+      border-color: rgba(148, 163, 184, 0.5);
+      color: rgba(255, 255, 255, 0.94);
+      opacity: 0.86;
+      box-shadow: none;
+    }
+    .form-switch .form-check-input:checked {
+      background-color: var(--navy);
+      border-color: var(--navy-dark);
+    }
     .btn-outline-navy {
       background: rgba(255, 255, 255, 0.72);
       color: var(--navy);
@@ -1463,6 +1474,7 @@
         mode: es.exam.mode || 'real',
         answers: es.answers,
         essayAnswers: es.essayAnswers,
+        essayNos: (es.essays || []).map(e => e.essayNo),
         elapsedSec: elapsedSec,
         switchCount: app.switchCount,
         reshuffleCount: app.reshuffleCount
@@ -1517,15 +1529,24 @@
         .catch(function(err) { showToast('โหลดข้อมูลครูไม่สำเร็จ: ' + err.message, 'danger'); });
     }
 
-    function toggleExamOpen(examCode, checked) {
-      callServer('teacherToggleExamOpen', { token: app.session.token, examCode: examCode, isOpen: checked })
+    function toggleExamOpen(examCode, checked, mode) {
+      const m = mode || 'both';
+      callServer('teacherToggleExamOpen', { token: app.session.token, examCode: examCode, isOpen: checked, mode: m })
         .then(function(res) {
           if (res && res.ok) {
-            const ex = (app.teacherData.exams || []).find(x => x.code === examCode);
-            if (ex) ex.isOpen = checked;
-            const bx = (app.boot.exams || []).find(x => x.code === examCode);
-            if (bx) bx.isOpen = checked;
-            showToast(examCode + ': ' + (checked ? 'เปิดสอบแล้ว' : 'ปิดสอบแล้ว'));
+            const applyState = function(item) {
+              if (!item) return;
+              if (res.trialOpen !== undefined) item.trialOpen = Boolean(res.trialOpen);
+              else if (m === 'trial' || m === 'both') item.trialOpen = Boolean(checked);
+              if (res.realOpen !== undefined) item.realOpen = Boolean(res.realOpen);
+              else if (m === 'real' || m === 'both') item.realOpen = Boolean(checked);
+              item.isOpen = res.isOpen !== undefined ? Boolean(res.isOpen) : Boolean(item.trialOpen || item.realOpen);
+            };
+            applyState((app.teacherData.exams || []).find(x => x.code === examCode));
+            applyState((app.boot.exams || []).find(x => x.code === examCode));
+            const label = m === 'trial' ? 'ทดลองสอบ' : (m === 'real' ? 'สอบจริง' : 'ชุดข้อสอบ');
+            showToast(examCode + ': ' + (checked ? 'เปิด' : 'ปิด') + label + 'แล้ว');
+            render();
           } else {
             showToast((res && res.message) || 'อัปเดตไม่สำเร็จ', 'danger');
             render();
@@ -1800,6 +1821,8 @@
       const m = app.tcModal;
       const g = id => { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
       const c = id => { const el = document.getElementById(id); return el ? Boolean(el.checked) : false; };
+      const trialOpen = c('tcExTrialOpen');
+      const realOpen = c('tcExRealOpen');
       const payload = {
         token: app.session.token,
         isNew: m.isNew,
@@ -1810,7 +1833,10 @@
         perQ: Number(g('tcExPerQ')) || 1,
         minutes: Number(g('tcExMin')) || 20,
         password: g('tcExPwd'),
-        isOpen: c('tcExOpen'),
+        trialOpen: trialOpen,
+        realOpen: realOpen,
+        isOpen: Boolean(trialOpen || realOpen),
+        essayPickCount: Math.max(0, Math.floor(Number(g('tcExEssayPick')) || 0)),
         allowRetake: c('tcExRetake'),
         shuffle: c('tcExShuffle'),
         showScore: c('tcExShowScore'),
@@ -2468,7 +2494,7 @@
           <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2" style="max-width:1000px;">
             <div class="min-w-0">
               <div class="d-flex align-items-center gap-2 flex-wrap">
-                <span class="badge ${isTrial ? 'bg-warning text-dark' : 'bg-light text-dark'}">${isTrial ? '🧪 ทดลองสอบ (1/1)' : '🎯 สอบจริง (ครั้งที่ ' + (ex.attemptNo || 1) + '/' + (ex.maxAttempts || 2) + ')'}</span>
+                <span class="badge ${isTrial ? 'bg-warning text-dark' : 'bg-light text-dark'}">${isTrial ? '🧪 ทดลองสอบ (ครั้งที่ ' + (ex.attemptNo || 1) + '/' + (ex.maxAttempts || 2) + ')' : '🎯 สอบจริง (ครั้งที่ ' + (ex.attemptNo || 1) + '/' + (ex.maxAttempts || 2) + ')'}</span>
                 <span class="fw-bold small text-truncate">${esc(ex.name)}</span>
               </div>
               <div class="small opacity-75" style="font-size:0.78rem;">${esc(app.session.studentName)} (${esc(app.session.room)} เลขที่ ${app.session.number})</div>
@@ -2482,7 +2508,7 @@
         <div class="container py-4 px-3 no-select" style="max-width:1000px;" oncontextmenu="return false;" oncopy="return false;">
           ${isTrial ? `
             <div class="alert alert-warning py-2 px-3 small mb-3">
-              🧪 <strong>โหมดทดลองสอบ (1 ครั้ง):</strong> คะแนนจากการทดลองสอบใช้สำหรับฝึกซ้อมและดูแนวข้อสอบเท่านั้น <strong>ไม่นับรวมเข้าเกรดจริง</strong>
+              🧪 <strong>โหมดทดลองสอบ (ครั้งที่ ${ex.attemptNo || 1}/${ex.maxAttempts || 2}):</strong> คะแนนจากการทดลองสอบใช้สำหรับฝึกซ้อมและดูแนวข้อสอบเท่านั้น <strong>ไม่นับรวมเข้าเกรดจริง</strong>
             </div>` : ''}
           <div class="c-card p-3 mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
             <div class="d-flex flex-wrap gap-2">
@@ -2492,7 +2518,7 @@
                 </button>` : ''}
               ${es.essays.length > 0 ? `
                 <button class="filter-pill ${es.section === 'essay' ? 'active' : ''}" onclick="app.examSession.section='essay'; render();">
-                  ตอนที่ 2 : แบบเขียนตอบ (${essayDone}/${es.essays.length} ข้อ)
+                  ตอนที่ 2 : แบบเขียนตอบ (${essayDone}/${es.essays.length} ข้อ${ex.essayPoolCount > es.essays.length ? ' • สุ่มจาก ' + ex.essayPoolCount + ' ข้อ' : ''})
                 </button>` : ''}
             </div>
             <button id="finalSubmitBtn" class="btn btn-success fw-bold px-4" onclick="confirmSubmitExam(false)">ส่งข้อสอบทั้งหมด</button>
@@ -2539,13 +2565,14 @@
             </div>
           ` : `
             <div class="d-flex flex-column gap-3">
-              ${es.essays.map(e => {
+              ${es.essays.map((e, eIdx) => {
                 const val = es.essayAnswers[String(e.essayNo)] || '';
+                const randTag = ex.essayPoolCount > es.essays.length ? ` (สุ่มชุดที่ ${e.essayNo} จาก ${ex.essayPoolCount} ข้อ)` : '';
                 return `
                   <div class="c-card p-4">
                     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-                      <span class="badge badge-soft-navy px-3 py-2">ข้อสอบเขียนตอบ ข้อที่ ${e.essayNo}</span>
-                      <span class="small text-muted fw-semibold">คะแนนเต็ม ${e.maxScore} คะแนน (ครูตรวจประเมิน)</span>
+                      <span class="badge badge-soft-navy px-3 py-2">ข้อสอบเขียนตอบ ข้อที่ ${eIdx + 1}/${es.essays.length}${randTag}</span>
+                      <span class="small text-muted fw-semibold">คะแนนเต็ม ${e.maxScore} คะแนน (ตรวจอัตโนมัติ + ครูยืนยัน)</span>
                     </div>
                     <h6 class="fw-bold mb-3" style="line-height:1.65;">${esc(e.prompt)}</h6>
                     ${e.rubric ? `<div class="p-2 px-3 rounded-2 border small text-muted mb-3" style="background:rgba(255,255,255,0.62);"><strong>เกณฑ์การประเมิน:</strong> ${esc(e.rubric)}</div>` : ''}
@@ -2575,14 +2602,14 @@
       const totPct = r.combinedPercent !== undefined ? r.combinedPercent : r.percent;
       const totStatus = r.combinedStatus || r.status;
       const attNo = r.attemptNo || 1;
-      const attMax = r.maxAttempts || (isTrial ? 1 : 2);
+      const attMax = r.maxAttempts || 2;
       return `
         <div class="container py-5 px-3" style="max-width:680px;">
           <div class="c-card p-4 p-sm-5 text-center">
             <div class="fs-1 mb-2">${isTrial ? '🧪' : '✅'}</div>
             <div class="mb-2">
               <span class="exam-mode-pill ${isTrial ? 'trial' : 'real'} px-3 py-1">
-                ${isTrial ? '🧪 โหมดทดลองสอบ (1/1 • ไม่นับเข้าเกรด)' : `🎯 สอบจริง (ครั้งที่ ${attNo}/${attMax} • ยึดคะแนนสูงสุด)`}
+                ${isTrial ? `🧪 โหมดทดลองสอบ (ครั้งที่ ${attNo}/${attMax} • ไม่นับเข้าเกรด)` : `🎯 สอบจริง (ครั้งที่ ${attNo}/${attMax} • ยึดคะแนนสูงสุด)`}
               </span>
             </div>
             <h4 class="fw-bold mb-1" style="color:${isTrial ? '#92400e' : 'var(--ok)'};">${isTrial ? 'เสร็จสิ้นการทดลองสอบ' : 'ส่งข้อสอบเรียบร้อยแล้ว'}</h4>
@@ -2617,10 +2644,10 @@
                   <div class="small fw-bold mb-2" style="color:var(--navy);">🤖 รายละเอียดการประเมินข้อสอบเขียนตอบ (Rubric อัตโนมัติ)</div>
                   ${essayItems.length ? `
                     <div class="d-flex flex-column gap-2 my-2">
-                      ${essayItems.map(it => `
+                      ${essayItems.map((it, iIdx) => `
                         <div class="p-2 px-3 rounded-2 border bg-white small">
                           <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
-                            <span class="fw-semibold" style="color:var(--navy);">ข้อเขียนตอบที่ ${it.essayNo}</span>
+                            <span class="fw-semibold" style="color:var(--navy);">ข้อเขียนตอบ${essayItems.length > 1 ? 'ที่ ' + (iIdx + 1) : ' (สุ่มชุดที่ ' + it.essayNo + ')'}</span>
                             <span class="badge ${Number(it.earned) >= Number(it.maxScore) * 0.6 ? 'badge-soft-ok' : 'badge-soft-warn'}">${it.earned !== '' ? it.earned : '-'} / ${it.maxScore} คะแนน</span>
                           </div>
                           ${it.feedback ? `<div class="text-muted" style="line-height:1.55;">${esc(it.feedback)}</div>` : ''}
@@ -2629,10 +2656,10 @@
                     </div>
                   ` : ''}
                   <div class="text-muted" style="font-size:0.78rem;">${isTrial
-                    ? 'หมายเหตุ: คะแนนนี้เป็นผลทดลองสอบเพื่อฝึกซ้อมและตรวจความพร้อมเท่านั้น ไม่ถูกบันทึกเข้าคะแนนเก็บหรือเกรดจริง นักเรียนสามารถกดเข้า "สอบจริง" ได้สูงสุด 2 ครั้ง'
+                    ? `หมายเหตุ: คะแนนนี้เป็นผลทดลองสอบครั้งที่ ${attNo}/${attMax} เพื่อฝึกซ้อมเท่านั้น ไม่ถูกบันทึกเข้าคะแนนเก็บหรือเกรดจริง นักเรียนสามารถทดลองสอบได้สูงสุด ${attMax} ครั้ง และเข้า "สอบจริง" ได้สูงสุด 2 ครั้งเมื่อครูเปิดโหมดสอบจริง`
                     : 'หมายเหตุ: คะแนนรวมนี้บันทึกเข้าตารางคะแนนเบื้องต้นแล้ว (ระบบยึดคะแนนสอบจริงสูงสุดจาก 2 ครั้ง) และจะอัปเดตอัตโนมัติเมื่อครูผู้สอนยืนยันหรือปรับคะแนนเขียนตอบ'}</div>
                 </div>
-              ` : (isTrial ? `<div class="mt-3 pt-2 border-top text-muted" style="font-size:0.78rem;">หมายเหตุ: ผลทดลองสอบไม่นับเข้าคะแนนเก็บจริง นักเรียนพร้อมเข้าสอบจริงได้สูงสุด 2 ครั้ง</div>` : '')}
+              ` : (isTrial ? `<div class="mt-3 pt-2 border-top text-muted" style="font-size:0.78rem;">หมายเหตุ: ผลทดลองสอบครั้งที่ ${attNo}/${attMax} ไม่นับเข้าคะแนนเก็บจริง สามารถทดลองสอบได้สูงสุด ${attMax} ครั้ง และสอบจริงได้สูงสุด 2 ครั้ง</div>` : '')}
             </div>
             ${app.session && app.session.role === 'TEACHER' ? `
               <div class="d-flex flex-wrap justify-content-center gap-2">
@@ -2641,7 +2668,7 @@
               </div>
             ` : `
               <div class="d-flex flex-wrap justify-content-center gap-2">
-                ${isTrial ? `<button class="btn btn-navy px-4" onclick="app.examResult=null; app.activeTab='exams'; render();">🎯 กลับศูนย์สอบเพื่อเข้าสอบจริง</button>` : ''}
+                ${isTrial ? `<button class="btn btn-navy px-4" onclick="app.examResult=null; app.activeTab='exams'; render();">🎯 กลับศูนย์สอบ (ทดลองเพิ่ม / สอบจริง)</button>` : ''}
                 <button class="btn ${isTrial ? 'btn-outline-navy' : 'btn-navy'} px-4" onclick="app.examResult=null; app.activeTab='grades'; render();">ดูสรุปคะแนนทั้งหมด</button>
               </div>
             `}
@@ -2847,7 +2874,7 @@
       return `
         <div class="mb-3">
           <h4 class="fw-bold mb-1" style="color:var(--navy);">🎯 ศูนย์การสอบและการประเมินผล</h4>
-          <div class="small text-muted">สิทธิ์การเข้าสอบแต่ละชุด: <strong>🧪 ทดลองสอบ 1 ครั้ง</strong> (ฝึกซ้อมไม่นับเกรด) + <strong>🎯 สอบจริงได้ 2 ครั้ง</strong> (ยึดคะแนนสูงสุด)</div>
+          <div class="small text-muted">สิทธิ์การเข้าสอบแต่ละชุด: <strong>🧪 ทดลองสอบได้ 2 ครั้ง</strong> (ฝึกซ้อมไม่นับเกรด) + <strong>🎯 สอบจริงได้ 2 ครั้ง</strong> (ยึดคะแนนสูงสุด) • ครูเปิด–ปิดแยกโหมดได้</div>
         </div>
 
         <div class="pill-strip mb-3">
@@ -2866,32 +2893,53 @@
             const es = (b.essayResults || {})[ex.code];
             const att = (b.examAttempts || {})[ex.code] || { trialUsed: 0, realUsed: 0, trialScore: null, trialMax: ex.maxScore || 0 };
             const isT = app.session.role === 'TEACHER';
-            const canEnter = ex.isOpen || isT;
-            const canTrial = canEnter && (isT || att.trialUsed < 1);
-            const canReal = canEnter && (isT || att.realUsed < 2);
+            const trialOpen = ex.trialOpen !== undefined ? Boolean(ex.trialOpen) : Boolean(ex.isOpen);
+            const realOpen = ex.realOpen !== undefined ? Boolean(ex.realOpen) : Boolean(ex.isOpen);
+            const trialMax = ex.trialMaxAttempts || 2;
+            const realMax = ex.realMaxAttempts || 2;
+            const canTrial = (trialOpen || isT) && (isT || att.trialUsed < trialMax);
+            const canReal = (realOpen || isT) && (isT || att.realUsed < realMax);
+            const statusLabel = (trialOpen && realOpen)
+              ? 'เปิดทดลอง + สอบจริง'
+              : (trialOpen ? 'เปิดเฉพาะทดลองสอบ' : (realOpen ? 'เปิดเฉพาะสอบจริง' : 'ปิดสอบ'));
+            const statusCls = (trialOpen && realOpen)
+              ? 'badge-soft-ok'
+              : (trialOpen ? 'badge-soft-warn' : (realOpen ? 'badge-soft-ok' : 'badge-soft-danger'));
+            const essayRandText = (ex.essayPickCount > 0 && ex.essayPoolCount > ex.essayPickCount)
+              ? ` (สุ่ม ${ex.essayPickCount}/${ex.essayPoolCount} ข้อ)` : '';
             const totalMax = ex.totalMax !== undefined ? ex.totalMax : Math.round(((Number(ex.maxScore) || 0) + (Number(ex.essayMax) || 0)) * 100) / 100;
             const hasScore = Boolean(sc || (es && es.allGraded));
             const combinedScore = Math.round(((sc ? Number(sc.mcqScore) : 0) + (es && es.allGraded ? Number(es.totalScore) : 0)) * 100) / 100;
+            const trialBtnText = !isT && !trialOpen
+              ? '🔒 ปิดทดลองสอบ'
+              : (!isT && att.trialUsed >= trialMax
+                  ? `🧪 ทดลองครบ ${trialMax}/${trialMax}`
+                  : `🧪 ทดลองสอบ (${Math.max(0, trialMax - att.trialUsed)}/${trialMax})`);
+            const realBtnText = !isT && !realOpen
+              ? '🔒 ปิดสอบจริง'
+              : (!isT && att.realUsed >= realMax
+                  ? `✓ สอบจริงครบ ${realMax}/${realMax}`
+                  : `🎯 สอบจริง (${Math.max(0, realMax - att.realUsed)}/${realMax}) →`);
             return `
               <div class="col-md-6">
                 <div class="c-card p-3 h-100 d-flex flex-column justify-content-between">
                   <div>
-                    <div class="d-flex justify-content-between align-items-center mb-2">
+                    <div class="d-flex justify-content-between align-items-center mb-2 gap-2">
                       <span class="badge badge-soft-navy">${catNames[ex.category] || ex.code}</span>
-                      <span class="badge ${ex.isOpen ? 'badge-soft-ok' : 'badge-soft-danger'}">${ex.isOpen ? 'เปิดสอบ' : 'ปิดสอบ'}</span>
+                      <span class="badge ${statusCls}">${statusLabel}</span>
                     </div>
                     <div class="fw-bold mb-2">${esc(ex.name)}</div>
                     <div class="d-flex flex-wrap gap-2 small text-muted mb-2">
                       <span class="fw-bold" style="color:var(--navy);">🎯 เต็มรวม ${totalMax} คะแนน</span>
-                      <span>(☑️ ปรนัย ${ex.qCount} ข้อ ${ex.maxScore} คะแนน${ex.essayMax > 0 ? ` + ✍️ เขียนตอบ ${ex.essayMax} คะแนน` : ''})</span>
+                      <span>(☑️ ปรนัย ${ex.qCount} ข้อ ${ex.maxScore} คะแนน${ex.essayMax > 0 ? ` + ✍️ เขียนตอบ ${ex.essayMax} คะแนน${essayRandText}` : ''})</span>
                       <span>⏱ ${ex.minutes} นาที</span>
                     </div>
                     <div class="d-flex flex-wrap gap-1 mb-3">
-                      <span class="exam-mode-pill" style="color:${att.trialUsed >= 1 ? 'var(--muted)' : 'var(--navy-dark)'};">
-                        🧪 ทดลองสอบ: ${att.trialUsed}/1${att.trialScore !== null ? ` (${att.trialScore}/${att.trialMax || ex.maxScore})` : ''}
+                      <span class="exam-mode-pill" style="color:${att.trialUsed >= trialMax ? 'var(--muted)' : 'var(--navy-dark)'};">
+                        🧪 ทดลองสอบ: ${att.trialUsed}/${trialMax}${att.trialScore !== null ? ` (ดีสุด ${att.trialScore}/${att.trialMax || ex.maxScore})` : ''}
                       </span>
-                      <span class="exam-mode-pill" style="color:${att.realUsed >= 2 ? 'var(--ok)' : 'var(--navy-dark)'};">
-                        🎯 สอบจริง: ${att.realUsed}/2
+                      <span class="exam-mode-pill" style="color:${att.realUsed >= realMax ? 'var(--ok)' : 'var(--navy-dark)'};">
+                        🎯 สอบจริง: ${att.realUsed}/${realMax}
                       </span>
                     </div>
                   </div>
@@ -2904,10 +2952,10 @@
                     </div>
                     <div class="d-flex flex-wrap gap-2">
                       <button class="btn btn-sm btn-outline-navy flex-fill" ${!canTrial ? 'disabled' : ''} onclick="requestStartExam('${ex.code}', 'trial')">
-                        ${!isT && att.trialUsed >= 1 ? '🧪 ทดลองครบ 1/1' : '🧪 ทดลองสอบ (' + Math.max(0, 1 - att.trialUsed) + '/1)'}
+                        ${trialBtnText}
                       </button>
                       <button class="btn btn-sm btn-navy flex-fill" ${!canReal ? 'disabled' : ''} onclick="requestStartExam('${ex.code}', 'real')">
-                        ${!isT && att.realUsed >= 2 ? '✓ สอบจริงครบ 2/2' : '🎯 สอบจริง (' + Math.max(0, 2 - att.realUsed) + '/2) →'}
+                        ${realBtnText}
                       </button>
                     </div>
                   </div>
@@ -3444,9 +3492,10 @@
                   ].map(c => `<button class="btn btn-sm ${app.tcExamCatFilter === c.id ? 'btn-navy' : 'btn-outline-navy'}" style="min-height:30px; font-size:0.78rem;" onclick="app.tcExamCatFilter='${c.id}'; render();">${c.label}</button>`).join('')}
                 </div>
                 <div class="d-flex flex-wrap gap-1">
-                  <button class="btn btn-sm btn-outline-success" style="font-size:0.78rem;" ${app.tcBusy ? 'disabled' : ''} onclick="bulkToggleExams('open_all')">เปิดทุกชุด</button>
-                  <button class="btn btn-sm btn-outline-warning" style="font-size:0.78rem;" ${app.tcBusy ? 'disabled' : ''} onclick="bulkToggleExams('close_all_except_hourly')">เปิดเฉพาะรายชั่วโมง</button>
-                  <button class="btn btn-sm btn-outline-danger" style="font-size:0.78rem;" ${app.tcBusy ? 'disabled' : ''} onclick="bulkToggleExams('close_all')">ปิดทุกชุด</button>
+                  <button class="btn btn-sm btn-outline-success" style="font-size:0.76rem;" ${app.tcBusy ? 'disabled' : ''} onclick="bulkToggleExams('open_all')">✓ เปิดทุกโหมด</button>
+                  <button class="btn btn-sm btn-outline-warning" style="font-size:0.76rem;" ${app.tcBusy ? 'disabled' : ''} onclick="bulkToggleExams('trial_only_all')">🧪 เฉพาะทดลองสอบ</button>
+                  <button class="btn btn-sm btn-outline-navy" style="font-size:0.76rem;" ${app.tcBusy ? 'disabled' : ''} onclick="bulkToggleExams('real_only_all')">🎯 เฉพาะสอบจริง</button>
+                  <button class="btn btn-sm btn-outline-danger" style="font-size:0.76rem;" ${app.tcBusy ? 'disabled' : ''} onclick="bulkToggleExams('close_all')">✕ ปิดทุกโหมด</button>
                 </div>
               </div>
             </div>
@@ -3454,6 +3503,10 @@
             <div class="row g-3">
               ${filteredExams.map(ex => {
                 const totalMax = ex.totalMax !== undefined ? ex.totalMax : Math.round(((Number(ex.maxScore) || 0) + (Number(ex.essayMax) || 0)) * 100) / 100;
+                const trialOpen = ex.trialOpen !== undefined ? Boolean(ex.trialOpen) : Boolean(ex.isOpen);
+                const realOpen = ex.realOpen !== undefined ? Boolean(ex.realOpen) : Boolean(ex.isOpen);
+                const essayRandNote = (ex.essayPickCount > 0 && ex.essayPoolCount > ex.essayPickCount)
+                  ? ` (สุ่ม ${ex.essayPickCount}/${ex.essayPoolCount} ข้อ)` : '';
                 return `
                 <div class="col-md-6">
                   <div class="tc-item-card h-100 d-flex flex-column justify-content-between">
@@ -3464,25 +3517,42 @@
                           <span class="badge badge-soft-warn">${catNames[ex.category] || esc(ex.category)}</span>
                           <span class="small text-muted">หน่วย ${ex.unit || 1}</span>
                         </div>
-                        <div class="form-check form-switch m-0">
-                          <input class="form-check-input" type="checkbox" ${ex.isOpen ? 'checked' : ''} onchange="toggleExamOpen('${esc(ex.code)}', this.checked)">
-                        </div>
+                        <span class="badge ${trialOpen && realOpen ? 'badge-soft-ok' : (trialOpen ? 'badge-soft-warn' : (realOpen ? 'badge-soft-ok' : 'badge-soft-danger'))}" style="font-size:0.72rem;">
+                          ${trialOpen && realOpen ? 'เปิดทั้ง 2 โหมด' : (trialOpen ? 'เปิดเฉพาะทดลอง' : (realOpen ? 'เปิดเฉพาะสอบจริง' : 'ปิดสอบ'))}
+                        </span>
                       </div>
                       <div class="fw-bold mb-2">${esc(ex.name)}</div>
                       <div class="small text-muted mb-2">
                         <strong style="color:var(--navy);">🎯 เต็มรวม ${totalMax} คะแนน</strong>
-                        (ปรนัย ${ex.qCount} ข้อ = ${ex.maxScore} คะแนน${ex.essayMax > 0 ? ' + เขียนตอบ ' + ex.essayMax + ' คะแนน' : ''})
+                        (ปรนัย ${ex.qCount} ข้อ = ${ex.maxScore} คะแนน${ex.essayMax > 0 ? ' + เขียนตอบ ' + ex.essayMax + ' คะแนน' + essayRandNote : ''})
                       </div>
-                      <div class="d-flex flex-wrap gap-1 mb-3" style="font-size:0.76rem;">
-                        <span class="badge ${ex.isOpen ? 'badge-soft-ok' : 'badge-soft-danger'}">${ex.isOpen ? 'เปิดสอบ' : 'ปิดสอบ'}</span>
+                      <div class="row g-2 mb-2">
+                        <div class="col-6">
+                          <label class="d-flex align-items-center justify-content-between gap-1 px-2 py-1 rounded-2 border small" style="cursor:pointer;background:${trialOpen ? 'rgba(254,249,195,0.68)' : 'rgba(255,255,255,0.55)'};border-color:${trialOpen ? 'rgba(202,138,4,0.45)' : 'var(--border)'};">
+                            <span class="fw-semibold text-truncate" style="font-size:0.76rem;color:${trialOpen ? '#854d0e' : 'var(--muted)'};">🧪 ทดลองสอบ</span>
+                            <span class="form-check form-switch m-0">
+                              <input class="form-check-input" type="checkbox" ${trialOpen ? 'checked' : ''} onchange="toggleExamOpen('${esc(ex.code)}', this.checked, 'trial')">
+                            </span>
+                          </label>
+                        </div>
+                        <div class="col-6">
+                          <label class="d-flex align-items-center justify-content-between gap-1 px-2 py-1 rounded-2 border small" style="cursor:pointer;background:${realOpen ? 'rgba(209,250,229,0.72)' : 'rgba(255,255,255,0.55)'};border-color:${realOpen ? 'rgba(15,92,58,0.42)' : 'var(--border)'};">
+                            <span class="fw-semibold text-truncate" style="font-size:0.76rem;color:${realOpen ? 'var(--navy-dark)' : 'var(--muted)'};">🎯 สอบจริง</span>
+                            <span class="form-check form-switch m-0">
+                              <input class="form-check-input" type="checkbox" ${realOpen ? 'checked' : ''} onchange="toggleExamOpen('${esc(ex.code)}', this.checked, 'real')">
+                            </span>
+                          </label>
+                        </div>
+                      </div>
+                      <div class="d-flex flex-wrap gap-1 mb-3" style="font-size:0.75rem;">
                         <span class="badge badge-soft-navy">⏱ ${ex.minutes} นาที</span>
-                        <span class="badge badge-soft-navy">ส่งแล้ว ${ex.attemptCount || 0} ครั้ง</span>
+                        <span class="badge badge-soft-navy">ส่งจริง ${ex.attemptCount || 0} ครั้ง</span>
+                        ${ex.essayPickCount > 0 && ex.essayPoolCount > ex.essayPickCount ? `<span class="badge badge-soft-warn">🎲 สุ่มเขียนตอบ ${ex.essayPickCount}/${ex.essayPoolCount} ข้อ</span>` : ''}
                         ${ex.hasPassword ? `<span class="badge badge-soft-warn">🔒 รหัส: ${esc(ex.password)}</span>` : ''}
-                        ${ex.allowRetake ? `<span class="badge badge-soft-ok">สอบซ้ำได้</span>` : ''}
                       </div>
                     </div>
                     <div class="pt-2 border-top d-flex flex-wrap justify-content-between align-items-center gap-1">
-                      <button class="btn btn-sm btn-outline-navy py-1 px-2" onclick="requestStartExam('${esc(ex.code)}')">👁️ ทดลองสอบ</button>
+                      <button class="btn btn-sm btn-outline-navy py-1 px-2" onclick="requestStartExam('${esc(ex.code)}', 'trial')">👁️ ทดลองดู</button>
                       <div class="d-flex gap-1">
                         <button class="btn btn-sm btn-navy py-1 px-2" onclick="app.tcExamView='questions'; app.tcSelectedExam='${esc(ex.code)}'; render();">📝 คลังข้อสอบ</button>
                         <button class="btn btn-sm btn-outline-navy py-1 px-2" onclick="openTeacherModalById('EXAM_CONFIG', '${esc(ex.code)}')">⚙️ ตั้งค่า</button>
@@ -3495,7 +3565,7 @@
             </div>
           `;
         } else {
-          const curEx = allExams.find(e => e.code === app.tcSelectedExam) || allExams[0] || { code: 'UNIT1', name: '', perQ: 1, maxScore: 0, essayMax: 0, totalMax: 0 };
+          const curEx = allExams.find(e => e.code === app.tcSelectedExam) || allExams[0] || { code: 'UNIT1', name: '', perQ: 1, maxScore: 0, essayMax: 0, totalMax: 0, essayPickCount: 0, essayPoolCount: 0 };
           const curCode = curEx.code;
           const qq = (app.tcQQuery || '').toLowerCase();
           const exMcqs = allMcqs.filter(x => x.examCode === curCode).sort((a, b) => a.qNo - b.qNo)
@@ -3530,7 +3600,7 @@
               </div>
               <div class="small text-muted mt-2">
                 ชุดที่เลือก: <strong style="color:var(--navy);">${esc(curCode)}</strong> •
-                ปรนัย <strong>${curEx.maxScore}</strong> + เขียนตอบ <strong>${curEx.essayMax}</strong> =
+                ปรนัย <strong>${curEx.maxScore}</strong> + เขียนตอบ <strong>${curEx.essayMax}</strong>${curEx.essayPickCount > 0 && curEx.essayPoolCount > curEx.essayPickCount ? ` <span class="badge badge-soft-warn">🎲 สุ่ม ${curEx.essayPickCount} จาก ${curEx.essayPoolCount} ข้อ</span>` : ''} =
                 <strong style="color:var(--ok);">เต็มรวม ${curEx.totalMax} คะแนน</strong>
               </div>
             </div>
@@ -4047,8 +4117,11 @@
           </form>
         `;
       } else if (m.kind === 'EXAM_CONFIG') {
-        maxW = '620px';
+        maxW = '640px';
         title = m.isNew ? '➕ สร้างชุดแบบทดสอบใหม่' : '⚙️ ตั้งค่าชุดแบบทดสอบ (' + esc(d.code) + ')';
+        const dTrialOpen = d.trialOpen !== undefined ? Boolean(d.trialOpen) : (d.isOpen !== false);
+        const dRealOpen = d.realOpen !== undefined ? Boolean(d.realOpen) : (d.isOpen !== false);
+        const dPick = Number(d.essayPickCount) || 0;
         body = `
           <form onsubmit="submitTcExamConfigForm(event)" class="p-3 p-sm-4 overflow-auto">
             <div class="row g-2 mb-2">
@@ -4063,15 +4136,25 @@
             </div>
             <div class="mb-2"><label class="form-label small fw-semibold mb-1">ชื่อชุดข้อสอบ *</label><input id="tcExName" class="form-control form-control-sm" value="${esc(d.name || '')}" required></div>
             <div class="row g-2 mb-2">
-              <div class="col-4"><label class="form-label small fw-semibold mb-1">คะแนน/ข้อปรนัย</label><input id="tcExPerQ" type="number" step="0.25" min="0.25" class="form-control form-control-sm" value="${Number(d.perQ) || 1}"></div>
-              <div class="col-4"><label class="form-label small fw-semibold mb-1">เวลา (นาที)</label><input id="tcExMin" type="number" min="1" class="form-control form-control-sm" value="${Number(d.minutes) || 20}"></div>
-              <div class="col-4"><label class="form-label small fw-semibold mb-1">รหัสเข้าสอบ</label><input id="tcExPwd" class="form-control form-control-sm" value="${esc(d.password || '')}" placeholder="ว่าง = ไม่ใช้"></div>
+              <div class="col-6 col-sm-3"><label class="form-label small fw-semibold mb-1">คะแนน/ข้อปรนัย</label><input id="tcExPerQ" type="number" step="0.25" min="0.25" class="form-control form-control-sm" value="${Number(d.perQ) || 1}"></div>
+              <div class="col-6 col-sm-3"><label class="form-label small fw-semibold mb-1">เวลา (นาที)</label><input id="tcExMin" type="number" min="1" class="form-control form-control-sm" value="${Number(d.minutes) || 20}"></div>
+              <div class="col-6 col-sm-3"><label class="form-label small fw-semibold mb-1">รหัสเข้าสอบ</label><input id="tcExPwd" class="form-control form-control-sm" value="${esc(d.password || '')}" placeholder="ว่าง = ไม่ใช้"></div>
+              <div class="col-6 col-sm-3">
+                <label class="form-label small fw-semibold mb-1">🎲 สุ่มข้อเขียน</label>
+                <select id="tcExEssayPick" class="form-select form-select-sm">
+                  <option value="0" ${dPick === 0 ? 'selected' : ''}>ออกทุกข้อในคลัง</option>
+                  <option value="1" ${dPick === 1 ? 'selected' : ''}>สุ่ม 1 ข้อ/ครั้ง</option>
+                  <option value="2" ${dPick === 2 ? 'selected' : ''}>สุ่ม 2 ข้อ/ครั้ง</option>
+                  <option value="3" ${dPick === 3 ? 'selected' : ''}>สุ่ม 3 ข้อ/ครั้ง</option>
+                </select>
+              </div>
             </div>
             <div class="row g-2 my-2 p-2 rounded-2 border" style="background:rgba(255,255,255,0.68);">
-              <div class="col-6"><div class="form-check form-switch"><input id="tcExOpen" class="form-check-input" type="checkbox" ${d.isOpen !== false ? 'checked' : ''}><label class="form-check-label small" for="tcExOpen">เปิดสอบ</label></div></div>
-              <div class="col-6"><div class="form-check form-switch"><input id="tcExRetake" class="form-check-input" type="checkbox" ${d.allowRetake ? 'checked' : ''}><label class="form-check-label small" for="tcExRetake">อนุญาตสอบซ้ำ</label></div></div>
+              <div class="col-6"><div class="form-check form-switch"><input id="tcExTrialOpen" class="form-check-input" type="checkbox" ${dTrialOpen ? 'checked' : ''}><label class="form-check-label small fw-semibold" for="tcExTrialOpen">🧪 เปิดทดลองสอบ (2 ครั้ง)</label></div></div>
+              <div class="col-6"><div class="form-check form-switch"><input id="tcExRealOpen" class="form-check-input" type="checkbox" ${dRealOpen ? 'checked' : ''}><label class="form-check-label small fw-semibold" for="tcExRealOpen">🎯 เปิดสอบจริง (2 ครั้ง)</label></div></div>
               <div class="col-6"><div class="form-check form-switch"><input id="tcExShuffle" class="form-check-input" type="checkbox" ${d.shuffle !== false ? 'checked' : ''}><label class="form-check-label small" for="tcExShuffle">สลับข้อ & ตัวเลือก</label></div></div>
               <div class="col-6"><div class="form-check form-switch"><input id="tcExShowScore" class="form-check-input" type="checkbox" ${d.showScore !== false ? 'checked' : ''}><label class="form-check-label small" for="tcExShowScore">แสดงผลคะแนนทันที</label></div></div>
+              <div class="col-12 d-none"><input id="tcExRetake" type="checkbox" ${d.allowRetake ? 'checked' : ''}></div>
               ${!m.isNew ? `<div class="col-12 border-top pt-2"><div class="form-check"><input id="tcExApplyPerQ" class="form-check-input" type="checkbox"><label class="form-check-label small text-muted" for="tcExApplyPerQ">นำ "คะแนน/ข้อปรนัย" ด้านบนไปอัปเดตข้อสอบปรนัยเดิมทุกข้อในชุดนี้ด้วย</label></div></div>` : ''}
             </div>
             <div class="d-flex justify-content-end gap-2 pt-2 border-top">
@@ -4123,7 +4206,7 @@
             <div class="mb-3">
               <label class="form-label small fw-semibold mb-1">🤖 คำสำคัญตรวจอัตโนมัติ (กำหนดเองได้ — คั่นประเด็นด้วย , และคำพ้องด้วย | )</label>
               <textarea id="tcEsKeywords" rows="2" class="form-control form-control-sm font-monospace" placeholder="เช่น เกณฑ์PDPA:pdpa|ยินยอม|ส่วนตัว, ชื่อชีต:Data|sheet">${esc(d.autoKeywords || '')}</textarea>
-              <div class="form-text" style="font-size:0.75rem;">หากเว้นว่างสำหรับ 11 ข้อมาตรฐาน ระบบจะใช้ชุด Rubric หลักอัตโนมัติทันที</div>
+              <div class="form-text" style="font-size:0.75rem;">หากเว้นว่างสำหรับข้อมาตรฐาน ระบบจะใช้ชุด Rubric หลักตรวจอัตโนมัติทันที (หน่วยที่ 1–4 สุ่มออกครั้งละ 1 ข้อจากคลัง)</div>
             </div>
             <div class="d-flex justify-content-end gap-2 pt-2 border-top">
               <button type="button" class="btn btn-outline-secondary btn-sm" onclick="closeTeacherModal()">ยกเลิก</button>
