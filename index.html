@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0f5c3a">
-  <title>รายวิชาการออกแบบและเทคโนโลยี 2 (ว32182) | โรงเรียนบางสวรรค์วิทยาคม</title>
+  <title>ระบบห้องเรียนออนไลน์และวัดประเมินผล | โรงเรียนบางสวรรค์วิทยาคม</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
@@ -566,6 +566,49 @@
       border-color: var(--navy);
       background: linear-gradient(95deg, rgba(16, 185, 129, 0.14), rgba(250, 204, 21, 0.18));
       box-shadow: 0 4px 12px rgba(15, 92, 58, 0.10);
+    }
+    .login-course-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+      gap: 8px;
+    }
+    .login-course-pill {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-align: left;
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 12px;
+      border: 1.5px solid rgba(15, 92, 58, 0.18);
+      background: rgba(255, 255, 255, 0.86);
+      color: var(--ink);
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .login-course-pill:hover {
+      border-color: var(--navy);
+      background: rgba(236, 253, 245, 0.92);
+      transform: translateY(-1px);
+    }
+    .login-course-pill.active {
+      border-color: var(--navy);
+      background: linear-gradient(125deg, rgba(16, 185, 129, 0.16) 0%, rgba(250, 204, 21, 0.22) 100%);
+      box-shadow: 0 4px 14px rgba(15, 92, 58, 0.14), inset 0 0 0 1px rgba(250, 204, 21, 0.45);
+    }
+    .login-course-emblem {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #0f5c3a, #15803d);
+      color: #fef08a;
+      font-weight: 800;
+      font-size: 0.78rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      border: 1px solid rgba(250, 204, 21, 0.55);
     }
     .db-mode-opt {
       display: flex;
@@ -2167,13 +2210,42 @@
         .catch(function(err) { app.tcBusy = false; showToast(err.message, 'danger'); render(); });
     }
 
+    function getCoreExamMaxMap(examsList) {
+      const list = Array.isArray(examsList) ? examsList : [];
+      const byCode = {};
+      list.forEach(e => {
+        if (!e || !e.code) return;
+        const mcq = Number(e.maxScore) || 0;
+        const ess = Number(e.essayMax) || 0;
+        const tot = e.totalMax !== undefined ? Number(e.totalMax) : Math.round((mcq + ess) * 100) / 100;
+        byCode[e.code] = { mcq: mcq, ess: ess, tot: tot };
+      });
+      const u1 = byCode.UNIT1 && byCode.UNIT1.tot > 0 ? byCode.UNIT1.tot : 20;
+      const u2 = byCode.UNIT2 && byCode.UNIT2.tot > 0 ? byCode.UNIT2.tot : 20;
+      const u3 = byCode.UNIT3 && byCode.UNIT3.tot > 0 ? byCode.UNIT3.tot : 10;
+      const u4 = byCode.UNIT4 && byCode.UNIT4.tot > 0 ? byCode.UNIT4.tot : 20;
+      const mid = byCode.MIDTERM && byCode.MIDTERM.tot > 0 ? byCode.MIDTERM.tot : 10;
+      const fin = byCode.FINAL && byCode.FINAL.tot > 0 ? byCode.FINAL.tot : 20;
+      const coreCodes = ['UNIT1', 'UNIT2', 'UNIT3', 'UNIT4', 'MIDTERM', 'FINAL'];
+      const mcqSum = Math.round(coreCodes.reduce((s, c) => s + (byCode[c] ? byCode[c].mcq : 0), 0) * 100) / 100;
+      const essSum = Math.round(coreCodes.reduce((s, c) => s + (byCode[c] ? byCode[c].ess : 0), 0) * 100) / 100;
+      const total = Math.round((u1 + u2 + u3 + u4 + mid + fin) * 100) / 100 || 100;
+      return { u1, u2, u3, u4, mid, fin, mcqSum: mcqSum || 65, essSum: essSum || 35, total };
+    }
+
     function exportTeacherGradebookCsv() {
       const td = app.teacherData;
       if (!td || !td.members) return;
       const cm = getCurrentCourseMeta();
+      const mx = getCoreExamMaxMap(td.exams);
       const rows = (td.members || []).filter(m => m.role !== 'TEACHER' && (app.memberRoomFilter === 'all' || m.room === app.memberRoomFilter));
       const escCsv = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
-      const header = ['ห้อง', 'เลขที่', 'รหัสนักเรียน', 'ชื่อ-นามสกุล', 'หน่วย1(20)', 'หน่วย2(20)', 'หน่วย3(10)', 'หน่วย4(20)', 'กลางภาค(10)', 'ปลายภาค(20)', 'รวม(100)', 'เกรด', 'ใบความรู้(เรื่อง)', 'งานที่ส่ง(ชิ้น)', 'เข้าใช้ล่าสุด'];
+      const header = [
+        'ห้อง', 'เลขที่', 'รหัสนักเรียน', 'ชื่อ-นามสกุล',
+        'หน่วย1(' + mx.u1 + ')', 'หน่วย2(' + mx.u2 + ')', 'หน่วย3(' + mx.u3 + ')', 'หน่วย4(' + mx.u4 + ')',
+        'กลางภาค(' + mx.mid + ')', 'ปลายภาค(' + mx.fin + ')', 'รวม(' + mx.total + ')',
+        'เกรด', 'ใบความรู้(เรื่อง)', 'งานที่ส่ง(ชิ้น)', 'เข้าใช้ล่าสุด'
+      ];
       const lines = [header.map(escCsv).join(',')];
       rows.forEach(m => {
         const s = m.summary || {};
@@ -2204,6 +2276,7 @@
       const termList = [...new Set(activeCourses.map(c => c.semesterLabelShort))];
       const courseOpts = activeCourses.filter(c => app.loginTermFilter === 'all' || c.semesterLabelShort === app.loginTermFilter);
       const effectiveOpts = courseOpts.length ? courseOpts : activeCourses;
+      const sampleSid = String(cm.gradeLevel || '').includes('1') || cm.courseCode === 'ว21282' ? 'เช่น 15001' : 'เช่น 13501';
       const filteredNames = (app.loginCandidates || []).filter(c => {
         const q = (app.loginNameFilter || '').trim().toLowerCase();
         return !q || c.studentName.toLowerCase().includes(q) || String(c.number) === q;
@@ -2220,7 +2293,7 @@
           </div>
         </div>
 
-        <div class="container py-4 py-sm-5 px-3" style="max-width:540px;">
+        <div class="container py-4 py-sm-5 px-3" style="max-width:560px;">
           <div class="c-card p-4 p-sm-5">
             <h4 class="fw-bold mb-1" style="color:var(--navy);">เข้าสู่ห้องเรียนออนไลน์ ${esc(cm.courseCode)}</h4>
             <p class="text-muted small mb-3">ไม่ต้องเชื่อมโยงบัญชี Google — ยืนยันตัวตน 3 ขั้นตอนแล้วระบบจำเซสชันให้อัตโนมัติ รองรับทุกเบราว์เซอร์และทุกอุปกรณ์</p>
@@ -2236,6 +2309,19 @@
                     <button type="button" class="filter-pill ${app.loginTermFilter === 'all' ? 'active' : ''}" style="font-size:0.75rem; padding:3px 10px;" onclick="app.loginTermFilter='all'; render();">ทุกภาคเรียน</button>
                     ${termList.map(tm => `
                       <button type="button" class="filter-pill ${app.loginTermFilter === tm ? 'active' : ''}" style="font-size:0.75rem; padding:3px 10px;" onclick="app.loginTermFilter='${esc(tm)}'; render();">เทอม ${esc(tm)}</button>
+                    `).join('')}
+                  </div>` : ''}
+                ${effectiveOpts.length <= 4 ? `
+                  <div class="login-course-grid mb-2">
+                    ${effectiveOpts.map(c => `
+                      <button type="button" class="login-course-pill ${c.courseId === cm.courseId ? 'active' : ''}" onclick="switchActiveCourse('${esc(c.courseId)}')">
+                        <span class="login-course-emblem">${esc(c.badgeText)}</span>
+                        <div class="min-w-0 flex-grow-1">
+                          <div class="fw-bold text-truncate" style="font-size:0.86rem; color:var(--navy-dark);">${esc(c.courseCode)} • ${esc(String(c.gradeLevel || '').replace('ชั้นมัธยมศึกษาปีที่ ', 'ม.'))}</div>
+                          <div class="text-muted text-truncate" style="font-size:0.74rem;">${esc(c.courseName)}</div>
+                          <div style="font-size:0.7rem; color:#92400e; font-weight:600;">เทอม ${esc(c.semesterLabelShort)}</div>
+                        </div>
+                      </button>
                     `).join('')}
                   </div>` : ''}
                 <select id="loginCourseSelect" class="form-select form-select-sm fw-semibold" onchange="switchActiveCourse(this.value)">
@@ -2265,8 +2351,8 @@
                   <label class="form-label fw-semibold">ขั้นที่ 1 : กรอกรหัสนักเรียน 5 หลัก</label>
                   <input id="step1StudentId" type="text" inputmode="numeric" autocomplete="off"
                     class="form-control form-control-lg text-center fw-bold" style="letter-spacing:2px;"
-                    value="${esc(app.loginStudentId)}" placeholder="เช่น 13509" required>
-                  <div class="form-text text-center">ใช้รหัสประจำตัวนักเรียน 5 หลักตามทะเบียนรายวิชา ${esc(cm.courseCode)}</div>
+                    value="${esc(app.loginStudentId)}" placeholder="${esc(sampleSid)}" required>
+                  <div class="form-text text-center">ใช้รหัสประจำตัวนักเรียน 5 หลักตามทะเบียนรายวิชา ${esc(cm.courseCode)} (${esc(cm.gradeLevel)})</div>
                 </div>
                 <div class="d-grid mt-4">
                   <button type="submit" class="btn btn-navy btn-lg" ${app.loginBusy ? 'disabled' : ''}>
@@ -2481,24 +2567,33 @@
 
     function renderExamResultView() {
       const r = app.examResult.res;
+      const isTrial = r.mode === 'trial';
       const essayItems = Array.isArray(r.essayItems) ? r.essayItems : [];
+      const hasEssayView = Boolean(r.hasEssay || essayItems.length > 0);
       const totEarned = r.combinedEarned !== undefined ? r.combinedEarned : r.earnedScore;
       const totMax = r.combinedMax !== undefined ? r.combinedMax : r.maxScore;
       const totPct = r.combinedPercent !== undefined ? r.combinedPercent : r.percent;
       const totStatus = r.combinedStatus || r.status;
+      const attNo = r.attemptNo || 1;
+      const attMax = r.maxAttempts || (isTrial ? 1 : 2);
       return `
         <div class="container py-5 px-3" style="max-width:680px;">
           <div class="c-card p-4 p-sm-5 text-center">
-            <div class="fs-1 mb-2">✅</div>
-            <h4 class="fw-bold mb-1" style="color:var(--ok);">ส่งข้อสอบเรียบร้อยแล้ว</h4>
+            <div class="fs-1 mb-2">${isTrial ? '🧪' : '✅'}</div>
+            <div class="mb-2">
+              <span class="exam-mode-pill ${isTrial ? 'trial' : 'real'} px-3 py-1">
+                ${isTrial ? '🧪 โหมดทดลองสอบ (1/1 • ไม่นับเข้าเกรด)' : `🎯 สอบจริง (ครั้งที่ ${attNo}/${attMax} • ยึดคะแนนสูงสุด)`}
+              </span>
+            </div>
+            <h4 class="fw-bold mb-1" style="color:${isTrial ? '#92400e' : 'var(--ok)'};">${isTrial ? 'เสร็จสิ้นการทดลองสอบ' : 'ส่งข้อสอบเรียบร้อยแล้ว'}</h4>
             <p class="small text-muted mb-4">${esc(app.examResult.examName)}<br>${esc(app.session.studentName)} (${esc(app.session.room)} เลขที่ ${app.session.number})</p>
             <div class="p-4 rounded-3 border mb-4" style="background:rgba(255,255,255,0.62);">
               ${r.showScore ? `
-                <div class="small text-muted">${r.hasEssay ? 'คะแนนรวมทั้งชุด (ปรนัย + เขียนตอบเบื้องต้น)' : 'คะแนนส่วนปรนัย (ตรวจอัตโนมัติ)'}</div>
+                <div class="small text-muted">${hasEssayView ? 'คะแนนรวมทั้งชุด (ปรนัย + เขียนตอบเบื้องต้น)' : 'คะแนนส่วนปรนัย (ตรวจอัตโนมัติ)'}</div>
                 <div class="display-5 fw-bold my-1" style="color:var(--navy);">${totEarned} / ${totMax}</div>
-                <div class="small fw-semibold mb-2">คิดเป็นร้อยละ ${totPct}%${r.hasEssay ? '' : ` (ตอบถูก ${r.correctCount} จาก ${r.totalQuestions} ข้อ)`}</div>
-                <span class="badge ${totPct >= 60 ? 'badge-soft-ok' : 'badge-soft-warn'} px-3 py-2">${esc(totStatus)}</span>
-                ${r.hasEssay ? `
+                <div class="small fw-semibold mb-2">คิดเป็นร้อยละ ${totPct}%${hasEssayView ? '' : ` (ตอบถูก ${r.correctCount} จาก ${r.totalQuestions} ข้อ)`}</div>
+                <span class="badge ${totPct >= 60 ? 'badge-soft-ok' : 'badge-soft-warn'} px-3 py-2">${esc(isTrial ? ('ทดลองสอบ • ' + totStatus) : totStatus)}</span>
+                ${hasEssayView ? `
                   <div class="row g-2 mt-3 small">
                     <div class="col-6">
                       <div class="p-2 rounded-2 border bg-white">
@@ -2511,13 +2606,13 @@
                       <div class="p-2 rounded-2 border bg-white">
                         <div class="text-muted">✍️ ส่วนเขียนตอบ</div>
                         <div class="fw-bold" style="color:var(--navy);">${r.essayEarned !== undefined ? r.essayEarned : '-'} / ${r.essayMax}</div>
-                        <div class="text-muted" style="font-size:0.75rem;">ตรวจอัตโนมัติ (รอครูยืนยัน)</div>
+                        <div class="text-muted" style="font-size:0.75rem;">${isTrial ? 'ประเมินฝึกซ้อม (ไม่บันทึกเกรด)' : 'ตรวจอัตโนมัติ (รอครูยืนยัน)'}</div>
                       </div>
                     </div>
                   </div>
                 ` : ''}
               ` : `<div class="fw-bold">ระบบบันทึกคำตอบเรียบร้อยแล้ว</div>`}
-              ${r.hasEssay ? `
+              ${hasEssayView ? `
                 <div class="mt-3 pt-3 border-top text-start">
                   <div class="small fw-bold mb-2" style="color:var(--navy);">🤖 รายละเอียดการประเมินข้อสอบเขียนตอบ (Rubric อัตโนมัติ)</div>
                   ${essayItems.length ? `
@@ -2533,9 +2628,11 @@
                       `).join('')}
                     </div>
                   ` : ''}
-                  <div class="text-muted" style="font-size:0.78rem;">หมายเหตุ: คะแนนรวมนี้บันทึกเข้าตารางคะแนนเบื้องต้นแล้ว และจะอัปเดตอัตโนมัติทันทีเมื่อครูผู้สอนยืนยันหรือปรับคะแนนเขียนตอบ</div>
+                  <div class="text-muted" style="font-size:0.78rem;">${isTrial
+                    ? 'หมายเหตุ: คะแนนนี้เป็นผลทดลองสอบเพื่อฝึกซ้อมและตรวจความพร้อมเท่านั้น ไม่ถูกบันทึกเข้าคะแนนเก็บหรือเกรดจริง นักเรียนสามารถกดเข้า "สอบจริง" ได้สูงสุด 2 ครั้ง'
+                    : 'หมายเหตุ: คะแนนรวมนี้บันทึกเข้าตารางคะแนนเบื้องต้นแล้ว (ระบบยึดคะแนนสอบจริงสูงสุดจาก 2 ครั้ง) และจะอัปเดตอัตโนมัติเมื่อครูผู้สอนยืนยันหรือปรับคะแนนเขียนตอบ'}</div>
                 </div>
-              ` : ''}
+              ` : (isTrial ? `<div class="mt-3 pt-2 border-top text-muted" style="font-size:0.78rem;">หมายเหตุ: ผลทดลองสอบไม่นับเข้าคะแนนเก็บจริง นักเรียนพร้อมเข้าสอบจริงได้สูงสุด 2 ครั้ง</div>` : '')}
             </div>
             ${app.session && app.session.role === 'TEACHER' ? `
               <div class="d-flex flex-wrap justify-content-center gap-2">
@@ -2543,7 +2640,10 @@
                 <button class="btn btn-outline-navy px-3" onclick="app.examResult=null; switchToStudentPreview('grades');">👁️ ดูหน้าคะแนนมุมมองนักเรียน</button>
               </div>
             ` : `
-              <button class="btn btn-navy px-4" onclick="app.examResult=null; app.activeTab='grades'; render();">ดูสรุปคะแนนทั้งหมด</button>
+              <div class="d-flex flex-wrap justify-content-center gap-2">
+                ${isTrial ? `<button class="btn btn-navy px-4" onclick="app.examResult=null; app.activeTab='exams'; render();">🎯 กลับศูนย์สอบเพื่อเข้าสอบจริง</button>` : ''}
+                <button class="btn ${isTrial ? 'btn-outline-navy' : 'btn-navy'} px-4" onclick="app.examResult=null; app.activeTab='grades'; render();">ดูสรุปคะแนนทั้งหมด</button>
+              </div>
             `}
           </div>
         </div>
@@ -2674,7 +2774,7 @@
                       <p class="small text-muted mb-2">${esc(k.summary)}</p>
                     </div>
                     <div class="d-flex justify-content-between align-items-center pt-2 border-top">
-                      <a href="${esc(k.driveUrl)}" target="_blank" class="small text-decoration-none">ดาวน์โหลด .docx</a>
+                      ${k.driveUrl ? `<a href="${esc(k.driveUrl)}" target="_blank" class="small text-decoration-none">ดาวน์โหลด ${/\.pdf/i.test(k.driveFile || '') ? '.pdf' : (/\.docx/i.test(k.driveFile || '') ? '.docx' : 'เอกสาร')}</a>` : '<span class="small text-muted">สื่อบทเรียนออนไลน์</span>'}
                       <button class="btn btn-sm btn-navy" onclick="openKnowledgeReader('${k.id}')">เปิดอ่านบนเว็บ</button>
                     </div>
                   </div>
@@ -2821,11 +2921,12 @@
     function renderGradesTab() {
       const b = app.boot;
       const sum = b.summaryRow;
+      const mx = getCoreExamMaxMap(b.exams);
       return `
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
           <div>
             <h4 class="fw-bold mb-1" style="color:var(--navy);">📊 ผลการเรียนและคะแนนสะสมของฉัน</h4>
-            <div class="small text-muted">รวมคะแนนปรนัย + เขียนตอบทุกหน่วย (เต็ม 100 คะแนน) อัปเดตตรงจาก Google Sheets</div>
+            <div class="small text-muted">รวมคะแนนปรนัย ${mx.mcqSum} + เขียนตอบ ${mx.essSum} (เต็ม ${mx.total} คะแนน) อัปเดตตรงจาก Google Sheets</div>
           </div>
           <button class="btn btn-sm btn-outline-navy" onclick="refreshBootstrap(false)">↻ รีเฟรชคะแนน</button>
         </div>
@@ -2833,12 +2934,12 @@
         ${sum ? `
           <div class="c-card p-3 mb-4">
             <div class="row g-2 text-center">
-              <div class="col-4 col-md-2"><div class="small text-muted">หน่วย 1 (20)</div><div class="fw-bold fs-5">${esc(sum.u1 || '-')}</div></div>
-              <div class="col-4 col-md-2"><div class="small text-muted">หน่วย 2 (20)</div><div class="fw-bold fs-5">${esc(sum.u2 || '-')}</div></div>
-              <div class="col-4 col-md-2"><div class="small text-muted">หน่วย 3 (10)</div><div class="fw-bold fs-5">${esc(sum.u3 || '-')}</div></div>
-              <div class="col-4 col-md-2"><div class="small text-muted">หน่วย 4 (20)</div><div class="fw-bold fs-5">${esc(sum.u4 || '-')}</div></div>
-              <div class="col-4 col-md-2"><div class="small text-muted">กลาง(10)/ปลาย(20)</div><div class="fw-bold fs-5">${esc(sum.mid || '-')} / ${esc(sum.fin || '-')}</div></div>
-              <div class="col-4 col-md-2"><div class="small text-muted">รวม 100 (เกรด)</div><div class="fw-bold fs-5" style="color:var(--ok);">${esc(sum.total || '0')} (${esc(sum.grade || '-')})</div></div>
+              <div class="col-4 col-md-2"><div class="small text-muted">หน่วย 1 (${mx.u1})</div><div class="fw-bold fs-5">${esc(sum.u1 || '-')}</div></div>
+              <div class="col-4 col-md-2"><div class="small text-muted">หน่วย 2 (${mx.u2})</div><div class="fw-bold fs-5">${esc(sum.u2 || '-')}</div></div>
+              <div class="col-4 col-md-2"><div class="small text-muted">หน่วย 3 (${mx.u3})</div><div class="fw-bold fs-5">${esc(sum.u3 || '-')}</div></div>
+              <div class="col-4 col-md-2"><div class="small text-muted">หน่วย 4 (${mx.u4})</div><div class="fw-bold fs-5">${esc(sum.u4 || '-')}</div></div>
+              <div class="col-4 col-md-2"><div class="small text-muted">กลาง(${mx.mid})/ปลาย(${mx.fin})</div><div class="fw-bold fs-5">${esc(sum.mid || '-')} / ${esc(sum.fin || '-')}</div></div>
+              <div class="col-4 col-md-2"><div class="small text-muted">รวม ${mx.total} (เกรด)</div><div class="fw-bold fs-5" style="color:var(--ok);">${esc(sum.total || '0')} (${esc(sum.grade || '-')})</div></div>
             </div>
           </div>
         ` : ''}
@@ -2909,7 +3010,7 @@
           <div class="c-card p-4 mb-3">
             <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
               <div class="brand-emblem" style="width:56px;height:56px;font-size:1.3rem;background:var(--navy);color:#fff;">
-                ${esc((s.studentName || 'U').replace(/^(นาย|นางสาว|นาง)/, '').trim().slice(0, 2))}
+                ${esc((s.studentName || 'U').replace(/^(นาย|นางสาว|นาง|เด็กชาย|เด็กหญิง|ด\.ช\.|ด\.ญ\.)/, '').trim().slice(0, 2))}
               </div>
               <div>
                 <div class="fw-bold fs-5">${esc(s.studentName)}</div>
@@ -3505,6 +3606,7 @@
           return String(a.room).localeCompare(String(b.room)) || ((Number(a.number) || 0) - (Number(b.number) || 0));
         });
 
+        const mx = getCoreExamMaxMap(td.exams);
         workspaceHtml = `
           <div class="tc-toolbar mb-3">
             <div class="row g-2 align-items-center mb-2">
@@ -3524,7 +3626,7 @@
               </div>
             </div>
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
-              <div class="small text-muted">แสดง <strong>${filteredMembers.length}</strong> รายชื่อ (รวมปรนัย 65 + เขียนตอบ 35 = 100 คะแนน)</div>
+              <div class="small text-muted">แสดง <strong>${filteredMembers.length}</strong> รายชื่อ (รวมปรนัย ${mx.mcqSum} + เขียนตอบ ${mx.essSum} = ${mx.total} คะแนน)</div>
               <div class="d-flex flex-wrap gap-1">
                 <button class="btn btn-sm btn-navy" onclick="openTeacherModal('MEMBER', null)">➕ เพิ่มสมาชิก</button>
                 <button class="btn btn-sm btn-outline-navy" ${app.tcBusy ? 'disabled' : ''} onclick="recalcAllSummaries()">🔄 คำนวณคะแนนใหม่</button>
@@ -3539,10 +3641,10 @@
                 <thead class="table-light sticky-top">
                   <tr>
                     <th>ห้อง</th><th>เลขที่</th><th>รหัส</th><th>ชื่อ-นามสกุล</th>
-                    <th class="text-center">น.1<br>(20)</th><th class="text-center">น.2<br>(20)</th>
-                    <th class="text-center">น.3<br>(10)</th><th class="text-center">น.4<br>(20)</th>
-                    <th class="text-center">กลาง<br>(10)</th><th class="text-center">ปลาย<br>(20)</th>
-                    <th class="text-center">รวม<br>(100)</th><th class="text-center">เกรด</th>
+                    <th class="text-center">น.1<br>(${mx.u1})</th><th class="text-center">น.2<br>(${mx.u2})</th>
+                    <th class="text-center">น.3<br>(${mx.u3})</th><th class="text-center">น.4<br>(${mx.u4})</th>
+                    <th class="text-center">กลาง<br>(${mx.mid})</th><th class="text-center">ปลาย<br>(${mx.fin})</th>
+                    <th class="text-center">รวม<br>(${mx.total})</th><th class="text-center">เกรด</th>
                     <th class="text-center">อ่าน/ส่งงาน</th><th>เข้าใช้ล่าสุด</th><th class="text-end">จัดการ</th>
                   </tr>
                 </thead>
@@ -3674,7 +3776,7 @@
       // ---------------------------------------------------------------------
       else if (app.teacherSubTab === 'settings') {
         const s = app.session || {};
-        const sheetUrl = 'https://docs.google.com/spreadsheets/d/' + encodeURIComponent(td.spreadsheetId || '1ynukNNbL-VNz2pf8kLTPiLGYpQYNlhL2ekQk5RTpqdQ') + '/edit';
+        const sheetUrl = td.spreadsheetId ? ('https://docs.google.com/spreadsheets/d/' + encodeURIComponent(td.spreadsheetId) + '/edit') : '#';
         workspaceHtml = `
           <div class="row g-3">
             <div class="col-md-6">
@@ -3684,7 +3786,7 @@
                 <form onsubmit="submitTcPasscodeForm(event)">
                   <div class="mb-2">
                     <label class="form-label small fw-semibold">รหัสผ่านปัจจุบัน</label>
-                    <input id="tcPassCur" type="password" class="form-control form-control-sm" required placeholder="ค่าเริ่มต้น: 32182">
+                    <input id="tcPassCur" type="password" class="form-control form-control-sm" required placeholder="กรอกรหัสผ่านปัจจุบัน">
                   </div>
                   <div class="mb-2">
                     <label class="form-label small fw-semibold">รหัสผ่านใหม่ (อย่างน้อย 4 ตัวอักษร)</label>
@@ -3742,7 +3844,7 @@
         `;
       }
 
-      const sheetHref = 'https://docs.google.com/spreadsheets/d/' + encodeURIComponent(td.spreadsheetId || '1ynukNNbL-VNz2pf8kLTPiLGYpQYNlhL2ekQk5RTpqdQ') + '/edit';
+      const sheetHref = td.spreadsheetId ? ('https://docs.google.com/spreadsheets/d/' + encodeURIComponent(td.spreadsheetId) + '/edit') : '#';
       const cmHero = getCurrentCourseMeta();
 
       if (app.teacherSubTab === 'overview') {
@@ -4281,10 +4383,10 @@
                 <div class="d-flex align-items-center gap-1">
                   <button class="btn btn-sm btn-outline-secondary" ${hasPrev ? '' : 'disabled'} onclick="navigateKnowledge(-1)">← ก่อนหน้า</button>
                   <button class="btn btn-sm btn-outline-secondary" ${hasNext ? '' : 'disabled'} onclick="navigateKnowledge(1)">ถัดไป →</button>
-                  ${k.driveUrl ? `<a href="${esc(k.driveUrl)}" target="_blank" class="btn btn-sm btn-outline-navy d-none d-sm-inline-block">📄 ไฟล์ .docx</a>` : ''}
+                  ${k.driveUrl ? `<a href="${esc(k.driveUrl)}" target="_blank" class="btn btn-sm btn-outline-navy d-none d-sm-inline-block">📄 ไฟล์ ${/\.pdf/i.test(k.driveFile || '') ? '.pdf' : (/\.docx/i.test(k.driveFile || '') ? '.docx' : 'เอกสาร')}</a>` : ''}
                 </div>
                 <div class="d-flex align-items-center gap-2">
-                  ${k.driveUrl ? `<a href="${esc(k.driveUrl)}" target="_blank" class="btn btn-sm btn-outline-navy d-inline-block d-sm-none">📄 .docx</a>` : ''}
+                  ${k.driveUrl ? `<a href="${esc(k.driveUrl)}" target="_blank" class="btn btn-sm btn-outline-navy d-inline-block d-sm-none">📄 ${/\.pdf/i.test(k.driveFile || '') ? '.pdf' : (/\.docx/i.test(k.driveFile || '') ? '.docx' : 'ไฟล์')}</a>` : ''}
                   <button class="btn btn-sm btn-success fw-bold" onclick="confirmKnowledgeRead('${esc(k.id)}')">${read ? '✓ อ่านจบแล้ว (ปิด)' : '✓ ทำเครื่องหมายว่าอ่านจบแล้ว'}</button>
                 </div>
               </div>
@@ -4669,6 +4771,10 @@
     }
 
     function render() {
+      const cm = getCurrentCourseMeta();
+      if (cm && cm.courseCode) {
+        document.title = cm.courseCode + ' ' + cm.courseName + ' | ' + cm.schoolName;
+      }
       const root = document.getElementById('root');
       let view = '';
       if (!app.session || !app.boot) {
