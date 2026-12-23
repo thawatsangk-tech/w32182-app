@@ -853,10 +853,75 @@
       lastResizeTs: 0,
       initialViewport: { w: 0, h: 0 },
       stealthBound: false,
+      bootLoadedAtMs: 0,
       toast: null
     };
 
     let timerInterval = null;
+    let cooldownInterval = null;
+
+    function defaultExamCooldownMin(category, mode) {
+      const cat = String(category || '').toLowerCase();
+      const isT = mode === 'trial';
+      if (cat === 'hourly') return isT ? 5 : 15;
+      if (cat === 'unit') return isT ? 10 : 60;
+      if (cat === 'midterm') return isT ? 15 : 1440;
+      if (cat === 'final') return isT ? 30 : 1440;
+      return isT ? 5 : 30;
+    }
+
+    function formatCooldownLabel(mins) {
+      const m = Math.max(0, Math.floor(Number(mins) || 0));
+      if (m <= 0) return 'ไม่เว้นระยะ';
+      if (m >= 1440 && m % 1440 === 0) return (m / 1440) + ' วัน (' + m + ' น.)';
+      if (m >= 60 && m % 60 === 0) return (m / 60) + ' ชม. (' + m + ' น.)';
+      return m + ' นาที';
+    }
+
+    function formatCooldownCountdown(sec) {
+      const s = Math.max(0, Math.ceil(Number(sec) || 0));
+      const d = Math.floor(s / 86400);
+      const h = Math.floor((s % 86400) / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      const r = s % 60;
+      const pad = n => String(n).padStart(2, '0');
+      if (d > 0) return d + ' วัน ' + pad(h) + ':' + pad(m) + ':' + pad(r);
+      if (h > 0) return pad(h) + ':' + pad(m) + ':' + pad(r);
+      return pad(m) + ':' + pad(r);
+    }
+
+    function getLiveCooldownState(cdObj) {
+      if (!cdObj || !cdObj.active) return { active: false, remainingSec: 0, cooldownMinutes: cdObj ? (cdObj.cooldownMinutes || 0) : 0, nextAllowedLabel: '', reason: '' };
+      const elapsedSec = app.bootLoadedAtMs > 0 ? Math.max(0, Math.floor((Date.now() - app.bootLoadedAtMs) / 1000)) : 0;
+      const rem = Math.max(0, (Number(cdObj.remainingSec) || 0) - elapsedSec);
+      if (rem <= 0) return { active: false, remainingSec: 0, cooldownMinutes: cdObj.cooldownMinutes || 0, nextAllowedLabel: cdObj.nextAllowedLabel || '', reason: '' };
+      return Object.assign({}, cdObj, { active: true, remainingSec: rem });
+    }
+
+    function syncCooldownTicker() {
+      const shouldTick = Boolean(
+        app.session && app.session.role !== 'TEACHER' &&
+        app.boot && app.activeTab === 'exams' &&
+        !app.examSession && !app.examResult &&
+        Object.values(app.boot.examAttempts || {}).some(a =>
+          (a && getLiveCooldownState(a.trialCooldown).active) ||
+          (a && getLiveCooldownState(a.realCooldown).active)
+        )
+      );
+      if (shouldTick && !cooldownInterval) {
+        cooldownInterval = setInterval(function() {
+          if (!app.session || app.activeTab !== 'exams' || app.examSession || app.examResult) {
+            clearInterval(cooldownInterval);
+            cooldownInterval = null;
+            return;
+          }
+          render();
+        }, 1000);
+      } else if (!shouldTick && cooldownInterval) {
+        clearInterval(cooldownInterval);
+        cooldownInterval = null;
+      }
+    }
 
     function esc(s) {
       return String(s == null ? '' : s)
@@ -1677,6 +1742,9 @@
       const selRooms = (acc.roomMode === 'selected' && Array.isArray(acc.rooms) && acc.rooms.length)
         ? acc.rooms.filter(r => allRooms.includes(r))
         : allRooms.slice();
+      const cdMin = acc.cooldownMinutes !== undefined && acc.cooldownMinutes !== ''
+        ? Math.max(0, Math.floor(Number(acc.cooldownMinutes) || 0))
+        : defaultExamCooldownMin(ex.category, m);
       app.examAccessModal = {
         examCode: ex.code,
         examName: ex.name,
@@ -1685,6 +1753,7 @@
         startAt: acc.startAt || toIsoLocalNowPlus(0),
         endAt: acc.endAt || toIsoLocalNowPlus(120),
         rooms: selRooms,
+        cooldownMinutes: cdMin,
         error: ''
       };
       render();
@@ -1756,6 +1825,8 @@
         render();
         return;
       }
+      const cdEl = document.getElementById('eaCooldownMin');
+      if (cdEl) ea.cooldownMinutes = Math.max(0, Math.min(10080, Math.floor(Number(cdEl.value) || 0)));
       const recCount = allRoomsInfo.filter(r => ea.rooms.includes(r.room)).reduce((a, b) => a + b.count, 0);
       app.examNotifyPopup = {
         kind: 'single',
@@ -1766,6 +1837,7 @@
         startAt: ea.startAt,
         endAt: ea.endAt,
         rooms: ea.rooms.slice(),
+        cooldownMinutes: Math.max(0, Math.min(10080, Math.floor(Number(ea.cooldownMinutes) || 0))),
         allRoomCount: allRoomsInfo.length,
         recipientCount: recCount
       };
@@ -1821,6 +1893,7 @@
         startAt: pop.startAt,
         endAt: pop.endAt,
         rooms: pop.rooms,
+        cooldownMinutes: pop.cooldownMinutes,
         sendEmail: Boolean(sendEmail)
       })
         .then(function(res) {
@@ -3252,8 +3325,10 @@
             const realState = ex.realAccessState || { allowed: realOpen, state: realOpen ? 'open' : 'closed', reason: realOpen ? '' : 'ปิดโหมดสอบจริงอยู่ในขณะนี้', startAt: '', endAt: '' };
             const trialAllowed = Boolean(trialState.allowed);
             const realAllowed = Boolean(realState.allowed);
-            const canTrial = (trialAllowed || isT) && (isT || att.trialUsed < trialMax);
-            const canReal = (realAllowed || isT) && (isT || att.realUsed < realMax);
+            const trialCd = (!isT && att.trialUsed > 0 && att.trialUsed < trialMax) ? getLiveCooldownState(att.trialCooldown) : { active: false, remainingSec: 0 };
+            const realCd = (!isT && att.realUsed > 0 && att.realUsed < realMax) ? getLiveCooldownState(att.realCooldown) : { active: false, remainingSec: 0 };
+            const canTrial = (trialAllowed || isT) && (isT || (att.trialUsed < trialMax && !trialCd.active));
+            const canReal = (realAllowed || isT) && (isT || (att.realUsed < realMax && !realCd.active));
             const statusLabel = (trialAllowed && realAllowed)
               ? 'เปิดทดลอง + สอบจริง'
               : (trialAllowed ? 'เปิดเฉพาะทดลองสอบ' : (realAllowed ? 'เปิดเฉพาะสอบจริง' : ((trialState.state === 'upcoming' || realState.state === 'upcoming') ? 'รอถึงเวลาเปิดสอบ' : ((trialState.state === 'expired' || realState.state === 'expired') ? 'หมดเวลาสอบแล้ว' : ((trialState.state === 'room_blocked' || realState.state === 'room_blocked') ? 'ยังไม่เปิดห้องนี้' : 'ปิดสอบ')))));
@@ -3282,16 +3357,22 @@
               ? lockShort(trialState, '🔒 ปิดทดลองสอบ')
               : (!isT && att.trialUsed >= trialMax
                   ? `🧪 ทดลองครบ ${trialMax}/${trialMax}`
-                  : `🧪 ทดลองสอบ (${Math.max(0, trialMax - att.trialUsed)}/${trialMax})`);
+                  : (trialCd.active
+                      ? `⏳ รอ ${formatCooldownCountdown(trialCd.remainingSec)}`
+                      : `🧪 ทดลองสอบ (${Math.max(0, trialMax - att.trialUsed)}/${trialMax})`));
             const realBtnText = !isT && !realAllowed
               ? lockShort(realState, '🔒 ปิดสอบจริง')
               : (!isT && att.realUsed >= realMax
                   ? `✓ สอบจริงครบ ${realMax}/${realMax}`
-                  : `🎯 สอบจริง (${Math.max(0, realMax - att.realUsed)}/${realMax}) →`);
+                  : (realCd.active
+                      ? `⏳ รอ ${formatCooldownCountdown(realCd.remainingSec)}`
+                      : `🎯 สอบจริง (${Math.max(0, realMax - att.realUsed)}/${realMax}) →`));
             const winHtml = [fmtWin(trialState, 'ทดลอง'), fmtWin(realState, 'สอบจริง')].filter(Boolean).join('');
             const lockReasons = !isT ? [
               !trialAllowed && trialState.reason && trialState.state !== 'closed' ? `🧪 ${esc(trialState.reason)}` : '',
-              !realAllowed && realState.reason && realState.state !== 'closed' ? `🎯 ${esc(realState.reason)}` : ''
+              !realAllowed && realState.reason && realState.state !== 'closed' ? `🎯 ${esc(realState.reason)}` : '',
+              trialAllowed && trialCd.active ? `🧪 ${esc(trialCd.reason)}` : '',
+              realAllowed && realCd.active ? `🎯 ${esc(realCd.reason)}` : ''
             ].filter(Boolean) : [];
             return `
               <div class="col-md-6">
@@ -3894,6 +3975,8 @@
                   const roomTxt = (a.roomMode === 'selected' && Array.isArray(a.rooms))
                     ? (allRoomCount > 0 && a.rooms.length >= allRoomCount ? 'ทุกห้อง' : `${a.rooms.length}/${allRoomCount || '?'} ห้อง`)
                     : 'ทุกห้อง';
+                  const cdVal = a.cooldownMinutes !== undefined && a.cooldownMinutes !== '' ? Math.max(0, Math.floor(Number(a.cooldownMinutes) || 0)) : defaultExamCooldownMin(ex.category, isTrial ? 'trial' : 'real');
+                  const cdTxt = cdVal > 0 ? ` • ⏱ เว้น ${formatCooldownLabel(cdVal)}` : '';
                   if (isClosed) {
                     return {
                       cls: 'bg-white border-secondary-subtle',
@@ -3911,7 +3994,7 @@
                       style: 'background:linear-gradient(135deg,rgba(254,249,195,0.72),rgba(209,250,229,0.45));border-color:rgba(202,138,4,0.55);',
                       badgeCls: 'badge-soft-warn',
                       label: 'กำหนดเวลา',
-                      sub: `${sTxt} – ${eTxt} • ${roomTxt}`,
+                      sub: `${sTxt} – ${eTxt} • ${roomTxt}${cdTxt}`,
                       color: '#854d0e'
                     };
                   }
@@ -3922,7 +4005,7 @@
                       : 'background:rgba(209,250,229,0.72);border-color:rgba(15,92,58,0.44);',
                     badgeCls: isTrial ? 'badge-soft-warn' : 'badge-soft-ok',
                     label: 'เปิดตลอด',
-                    sub: `ห้องเรียน: ${roomTxt}`,
+                    sub: `ห้องเรียน: ${roomTxt}${cdTxt}`,
                     color: isTrial ? '#854d0e' : 'var(--navy-dark)'
                   };
                 };
@@ -5260,6 +5343,47 @@
                   </div>
                 ` : `<div class="alert alert-light border small mb-3">ยังไม่มีรายชื่อห้องเรียนในรายวิชานี้ (ระบบจะใช้การตั้งค่ากับทุกห้อง)</div>`}
 
+                <div class="p-3 rounded-3 border mb-3" style="background:rgba(240,253,244,0.65);border-color:rgba(15,92,58,0.22) !important;">
+                  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                    <div class="small fw-bold" style="color:var(--navy);">3) ⏱️ เว้นระยะเวลาสอบใหม่อัตโนมัติ (Cooldown ครั้งที่ 1 → 2)</div>
+                    <span class="badge badge-soft-navy">${esc(formatCooldownLabel(ea.cooldownMinutes))}</span>
+                  </div>
+                  <div class="d-flex flex-wrap gap-1 mb-2">
+                    ${[
+                      { m: 0, l: 'ไม่เว้น (0 น.)' },
+                      { m: 5, l: '5 นาที' },
+                      { m: 10, l: '10 นาที' },
+                      { m: 15, l: '15 นาที' },
+                      { m: 30, l: '30 นาที' },
+                      { m: 60, l: '1 ชม.' },
+                      { m: 1440, l: '1 วัน' }
+                    ].map(p => `<button type="button" class="btn btn-sm ${Number(ea.cooldownMinutes) === p.m ? 'btn-navy' : 'btn-outline-navy'} py-0 px-2" style="font-size:0.74rem;" onclick="if(app.examAccessModal){app.examAccessModal.cooldownMinutes=${p.m}; render();}">${p.l}</button>`).join('')}
+                  </div>
+                  <div class="row g-2 align-items-center">
+                    <div class="col-sm-6">
+                      <div class="input-group input-group-sm">
+                        <span class="input-group-text">กำหนดเอง</span>
+                        <input id="eaCooldownMin" type="number" min="0" max="10080" class="form-control" value="${esc(ea.cooldownMinutes)}" oninput="if(app.examAccessModal){app.examAccessModal.cooldownMinutes=Math.max(0,Math.min(10080,Math.floor(Number(this.value)||0)));}">
+                        <span class="input-group-text">นาที</span>
+                      </div>
+                    </div>
+                    <div class="col-sm-6 small text-muted" style="font-size:0.75rem;">
+                      ล็อกเฉพาะโหมดนี้เท่านั้น (ทดลองสอบเสร็จยังกดสอบจริงต่อได้ทันที)
+                    </div>
+                  </div>
+                  ${(() => {
+                    if (ea.scheduleMode === 'scheduled' && ea.startAt && ea.endAt && Number(ea.cooldownMinutes) > 0) {
+                      const sMs = new Date(ea.startAt).getTime();
+                      const eMs = new Date(ea.endAt).getTime();
+                      const winMin = (eMs - sMs) / 60000;
+                      if (!isNaN(winMin) && winMin > 0 && Number(ea.cooldownMinutes) >= winMin) {
+                        return `<div class="alert alert-warning py-1 px-2 small mt-2 mb-0" style="font-size:0.74rem;">⚠️ Cooldown (${ea.cooldownMinutes} นาที) ยาวกว่าช่วงเวลาเปิดสอบ (${Math.round(winMin)} นาที) — นักเรียนอาจสอบครั้งที่ 2 ไม่ทันก่อนปิดสอบ</div>`;
+                      }
+                    }
+                    return '';
+                  })()}
+                </div>
+
                 ${ea.error ? `<div class="alert alert-danger py-2 px-3 small mb-3">⚠️ ${esc(ea.error)}</div>` : ''}
 
                 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-3 border-top">
@@ -5300,6 +5424,7 @@
                   <div class="mb-1"><strong>ชุดข้อสอบ:</strong> ${esc(pop.examCode)} — ${esc(pop.examName)}</div>
                   <div class="mb-1"><strong>โหมด:</strong> ${esc(modeLabel)}</div>
                   <div class="mb-1"><strong>สถานะ/เวลา:</strong> ${esc(schLabel)}</div>
+                  ${pop.kind !== 'bulk' && pop.scheduleMode !== 'closed' ? `<div class="mb-1"><strong>เว้นระยะสอบใหม่ (ครั้งที่ 1 → 2):</strong> ${esc(formatCooldownLabel(pop.cooldownMinutes))}</div>` : ''}
                   <div class="mb-1"><strong>ห้องเรียนที่ดำเนินการ:</strong> ${esc(roomLabel)}</div>
                   <div><strong>จำนวนนักเรียนที่จะได้รับอีเมล:</strong> <span class="badge badge-soft-ok">${esc(pop.recipientCount || 0)} คน</span></div>
                 </div>
@@ -5604,6 +5729,7 @@
         view = renderMainShell();
       }
       root.innerHTML = view + renderOverlays();
+      syncCooldownTicker();
     }
   </script>
 </body>
