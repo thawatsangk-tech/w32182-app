@@ -813,6 +813,8 @@
       tcQType: 'mcq',
       tcQQuery: '',
       tcGradeSort: 'room_num',
+      tcGradeView: 'core',
+      tcGradeScoreFilter: 'all',
       tcCourseYearFilter: 'all',
       tcCourseSemFilter: 'all',
       tcCourseStatusFilter: 'all',
@@ -859,6 +861,8 @@
 
     let timerInterval = null;
     let cooldownInterval = null;
+    let bootReqSeq = 0;
+    let teacherReqSeq = 0;
 
     function defaultExamCooldownMin(category, mode) {
       const cat = String(category || '').toLowerCase();
@@ -1049,8 +1053,11 @@
             render();
             return;
           }
-          return callServer('restoreSession', { token: savedToken, courseId: app.selectedCourseId })
+          const bSeq = ++bootReqSeq;
+          const targetCourseId = app.selectedCourseId;
+          return callServer('restoreSession', { token: savedToken, courseId: targetCourseId })
             .then(function(res) {
+              if (bSeq !== bootReqSeq) return;
               if (res && res.ok && res.session) {
                 const isT = res.session.role === 'TEACHER';
                 app.session = res.session;
@@ -1070,6 +1077,7 @@
               render();
             })
             .catch(function() {
+              if (bSeq !== bootReqSeq) return;
               render();
             });
         });
@@ -1274,6 +1282,7 @@
       app.tcCurrUnit = 'all';
       app.memberRoomFilter = 'all';
       app.tcGradeRoom = 'all';
+      app.tcGradeScoreFilter = 'all';
 
       if (!app.session) {
         app.loginStep = 1;
@@ -1285,10 +1294,14 @@
         return;
       }
 
+      const bSeq = ++bootReqSeq;
+      teacherReqSeq++;
+      app.teacherData = null;
       app.teacherLoaded = false;
       render();
       callServer('restoreSession', { token: app.session.token, courseId: cid })
         .then(function(res) {
+          if (bSeq !== bootReqSeq || cid !== app.selectedCourseId) return;
           if (res && res.ok && res.session) {
             app.session = res.session;
             app.boot = res.bootstrap;
@@ -1312,6 +1325,7 @@
           }
         })
         .catch(function(err) {
+          if (bSeq !== bootReqSeq) return;
           showToast('สลับรายวิชาไม่สำเร็จ: ' + err.message, 'danger');
           render();
         });
@@ -1349,8 +1363,12 @@
 
     function refreshBootstrap(silent) {
       if (!app.session) return;
-      callServer('restoreSession', { token: app.session.token })
+      const bSeq = ++bootReqSeq;
+      const targetCourseId = app.selectedCourseId;
+      callServer('restoreSession', { token: app.session.token, courseId: targetCourseId })
         .then(function(res) {
+          if (bSeq !== bootReqSeq) return;
+          if (targetCourseId && app.selectedCourseId && targetCourseId !== app.selectedCourseId) return;
           if (res && res.ok) {
             app.session = res.session;
             app.boot = res.bootstrap;
@@ -1679,6 +1697,7 @@
           app.examResult = { examName: es.exam.name, res: res };
           app.examSession = null;
           refreshBootstrap(true);
+          if (app.session && app.session.role === 'TEACHER') fetchTeacherData();
           render();
         })
         .catch(function(err) {
@@ -1694,8 +1713,12 @@
     // =========================================================================
     function fetchTeacherData() {
       if (!app.session || app.session.role !== 'TEACHER') return;
-      callServer('getTeacherConsoleData', { token: app.session.token })
+      const reqSeq = ++teacherReqSeq;
+      const targetCourseId = app.selectedCourseId;
+      callServer('getTeacherConsoleData', { token: app.session.token, courseId: targetCourseId })
         .then(function(res) {
+          if (reqSeq !== teacherReqSeq) return;
+          if (targetCourseId && app.selectedCourseId && targetCourseId !== app.selectedCourseId) return;
           if (res && res.ok) {
             app.teacherData = res;
             app.teacherLoaded = true;
@@ -1714,7 +1737,10 @@
             showToast(res.message, 'danger');
           }
         })
-        .catch(function(err) { showToast('โหลดข้อมูลครูไม่สำเร็จ: ' + err.message, 'danger'); });
+        .catch(function(err) {
+          if (reqSeq !== teacherReqSeq) return;
+          showToast('โหลดข้อมูลครูไม่สำเร็จ: ' + err.message, 'danger');
+        });
     }
 
     function getCourseRoomsWithCounts() {
@@ -2691,25 +2717,183 @@
       return { u1, u2, u3, u4, mid, fin, mcqSum: mcqSum || 65, essSum: essSum || 35, total };
     }
 
+    function hasScoreVal(v) {
+      if (v === '' || v === null || v === undefined) return false;
+      const s = String(v).trim();
+      if (!s || s.charAt(0) === '#') return false;
+      const n = Number(s);
+      return !isNaN(n) && isFinite(n);
+    }
+
+    function fmtScoreVal(v, dash) {
+      if (!hasScoreVal(v)) return dash !== undefined ? dash : '-';
+      return String(Math.round(Number(v) * 100) / 100);
+    }
+
+    function calcThaiGradeLocal(totalScore) {
+      if (!hasScoreVal(totalScore)) return '';
+      const n = Number(totalScore);
+      if (n >= 80) return '4';
+      if (n >= 75) return '3.5';
+      if (n >= 70) return '3';
+      if (n >= 65) return '2.5';
+      if (n >= 60) return '2';
+      if (n >= 55) return '1.5';
+      if (n >= 50) return '1';
+      return '0';
+    }
+
+    function getHourlyExamMaxMap(examsList) {
+      const list = Array.isArray(examsList) ? examsList : [];
+      const byCode = {};
+      list.forEach(e => {
+        if (!e || !e.code) return;
+        const mcq = Number(e.maxScore) || 0;
+        const ess = Number(e.essayMax) || 0;
+        byCode[e.code] = e.totalMax !== undefined ? Number(e.totalMax) : Math.round((mcq + ess) * 100) / 100;
+      });
+      return {
+        h1: byCode.HOURLY1 > 0 ? byCode.HOURLY1 : 6,
+        h2: byCode.HOURLY2 > 0 ? byCode.HOURLY2 : 6,
+        h3: byCode.HOURLY3 > 0 ? byCode.HOURLY3 : 6,
+        h4: byCode.HOURLY4 > 0 ? byCode.HOURLY4 : 6
+      };
+    }
+
+    function computeStudentLiveSummary(boot) {
+      const b = boot || {};
+      const sum = b.summaryRow || {};
+      const examScores = b.examScores || {};
+      const essayResults = b.essayResults || {};
+      const cfgMap = {};
+      (b.exams || []).forEach(e => { if (e && e.code) cfgMap[e.code] = e; });
+
+      const coreDefs = [
+        { code: 'UNIT1', key: 'u1' },
+        { code: 'UNIT2', key: 'u2' },
+        { code: 'UNIT3', key: 'u3' },
+        { code: 'UNIT4', key: 'u4' },
+        { code: 'MIDTERM', key: 'mid' },
+        { code: 'FINAL', key: 'fin' }
+      ];
+      const out = { u1: '', u2: '', u3: '', u4: '', mid: '', fin: '', total: '', grade: '', hasAnyCore: false, breakdown: {}, hourly: { h1: '', h2: '', h3: '', h4: '', attemptedCount: 0, details: {} } };
+      let totalSum = 0;
+
+      coreDefs.forEach(def => {
+        const srvBd = b.unitBreakdown && b.unitBreakdown[def.code];
+        const sc = examScores[def.code];
+        const es = essayResults[def.code];
+        const cfg = cfgMap[def.code];
+        if (srvBd) {
+          out[def.key] = fmtScoreVal(srvBd.combined, '');
+          out.breakdown[def.code] = srvBd;
+          if (out[def.key] !== '') {
+            out.hasAnyCore = true;
+            totalSum += Number(out[def.key]);
+          }
+        } else if (sc || es) {
+          const mcqVal = sc ? (Number(sc.mcqScore) || 0) : 0;
+          const essVal = (es && es.allGraded) ? (Number(es.totalScore) || 0) : 0;
+          const mcqMax = cfg ? (Number(cfg.maxScore) || 0) : (sc ? Number(sc.mcqMax) || 0 : 0);
+          const essMax = cfg ? (Number(cfg.essayMax) || 0) : (es ? Number(es.totalMax) || 0 : 0);
+          const totalMax = cfg && Number(cfg.totalMax) > 0 ? Number(cfg.totalMax) : Math.round((mcqMax + essMax) * 100) / 100;
+          const rawCombined = Math.round((mcqVal + essVal) * 100) / 100;
+          const combined = totalMax > 0 ? Math.min(totalMax, rawCombined) : rawCombined;
+          out[def.key] = fmtScoreVal(combined, '');
+          out.hasAnyCore = true;
+          totalSum += combined;
+          out.breakdown[def.code] = {
+            mcq: Math.round(mcqVal * 100) / 100,
+            mcqMax: mcqMax,
+            essay: Math.round(essVal * 100) / 100,
+            essayMax: essMax,
+            combined: combined,
+            totalMax: totalMax,
+            pendingEssay: Boolean(es && (!es.allGraded || !es.allConfirmed))
+          };
+        } else if (hasScoreVal(sum[def.key])) {
+          out[def.key] = fmtScoreVal(sum[def.key], '');
+          out.hasAnyCore = true;
+          totalSum += Number(out[def.key]);
+        }
+      });
+
+      if (out.hasAnyCore) {
+        const rounded = Math.round(totalSum * 100) / 100;
+        out.total = fmtScoreVal(rounded, '0');
+        out.grade = calcThaiGradeLocal(rounded);
+      } else if (hasScoreVal(sum.total)) {
+        out.total = fmtScoreVal(sum.total, '');
+        out.grade = hasScoreVal(sum.grade) ? fmtScoreVal(sum.grade, '') : calcThaiGradeLocal(sum.total);
+        out.hasAnyCore = true;
+      }
+
+      const srvHr = b.hourlySummary || null;
+      const hourlyDefs = [
+        { code: 'HOURLY1', key: 'h1' },
+        { code: 'HOURLY2', key: 'h2' },
+        { code: 'HOURLY3', key: 'h3' },
+        { code: 'HOURLY4', key: 'h4' }
+      ];
+      hourlyDefs.forEach(def => {
+        if (srvHr && hasScoreVal(srvHr[def.key])) {
+          out.hourly[def.key] = fmtScoreVal(srvHr[def.key], '');
+          out.hourly.attemptedCount++;
+          if (srvHr.details && srvHr.details[def.code]) out.hourly.details[def.code] = srvHr.details[def.code];
+        } else {
+          const sc = examScores[def.code];
+          const es = essayResults[def.code];
+          const cfg = cfgMap[def.code];
+          if (sc || es) {
+            const mcqVal = sc ? (Number(sc.mcqScore) || 0) : 0;
+            const essVal = (es && es.allGraded) ? (Number(es.totalScore) || 0) : 0;
+            const mcqMax = cfg ? (Number(cfg.maxScore) || 0) : (sc ? Number(sc.mcqMax) || 0 : 0);
+            const essMax = cfg ? (Number(cfg.essayMax) || 0) : (es ? Number(es.totalMax) || 0 : 0);
+            const totalMax = cfg && Number(cfg.totalMax) > 0 ? Number(cfg.totalMax) : Math.round((mcqMax + essMax) * 100) / 100;
+            const rawCombined = Math.round((mcqVal + essVal) * 100) / 100;
+            const combined = totalMax > 0 ? Math.min(totalMax, rawCombined) : rawCombined;
+            out.hourly[def.key] = fmtScoreVal(combined, '');
+            out.hourly.attemptedCount++;
+            out.hourly.details[def.code] = {
+              mcq: Math.round(mcqVal * 100) / 100,
+              mcqMax: mcqMax,
+              essay: Math.round(essVal * 100) / 100,
+              essayMax: essMax,
+              combined: combined,
+              totalMax: totalMax
+            };
+          }
+        }
+      });
+
+      return out;
+    }
+
     function exportTeacherGradebookCsv() {
       const td = app.teacherData;
       if (!td || !td.members) return;
       const cm = getCurrentCourseMeta();
       const mx = getCoreExamMaxMap(td.exams);
+      const hMx = getHourlyExamMaxMap(td.exams);
       const rows = (td.members || []).filter(m => m.role !== 'TEACHER' && (app.memberRoomFilter === 'all' || m.room === app.memberRoomFilter));
       const escCsv = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+      const cellCsv = v => hasScoreVal(v) ? fmtScoreVal(v, '') : '';
       const header = [
         'ห้อง', 'เลขที่', 'รหัสนักเรียน', 'ชื่อ-นามสกุล',
         'หน่วย1(' + mx.u1 + ')', 'หน่วย2(' + mx.u2 + ')', 'หน่วย3(' + mx.u3 + ')', 'หน่วย4(' + mx.u4 + ')',
         'กลางภาค(' + mx.mid + ')', 'ปลายภาค(' + mx.fin + ')', 'รวม(' + mx.total + ')',
-        'เกรด', 'ใบความรู้(เรื่อง)', 'งานที่ส่ง(ชิ้น)', 'เข้าใช้ล่าสุด'
+        'เกรด',
+        'รายชั่วโมง1(' + hMx.h1 + ')', 'รายชั่วโมง2(' + hMx.h2 + ')', 'รายชั่วโมง3(' + hMx.h3 + ')', 'รายชั่วโมง4(' + hMx.h4 + ')',
+        'ใบความรู้(เรื่อง)', 'งานที่ส่ง(ชิ้น)', 'เข้าใช้ล่าสุด'
       ];
       const lines = [header.map(escCsv).join(',')];
       rows.forEach(m => {
         const s = m.summary || {};
+        const h = m.hourly || {};
         lines.push([
           m.room, m.number || '', m.studentId, m.studentName,
-          s.u1 || '', s.u2 || '', s.u3 || '', s.u4 || '', s.mid || '', s.fin || '', s.total || '', s.grade || '',
+          cellCsv(s.u1), cellCsv(s.u2), cellCsv(s.u3), cellCsv(s.u4), cellCsv(s.mid), cellCsv(s.fin), cellCsv(s.total), cellCsv(s.grade),
+          cellCsv(h.h1), cellCsv(h.h2), cellCsv(h.h3), cellCsv(h.h4),
           m.readCount || 0, m.workCount || 0, m.lastLogin || ''
         ].map(escCsv).join(','));
       });
@@ -3113,11 +3297,18 @@
       const b = app.boot;
       const s = app.session;
       const cm = getCurrentCourseMeta();
+      const mx = getCoreExamMaxMap(b.exams);
+      const hMx = getHourlyExamMaxMap(b.exams);
+      const live = computeStudentLiveSummary(b);
       const readCnt = (b.readKnowledge || []).length;
       const actCnt = Object.values(b.learningSubs || {}).filter(x => x.type === 'ACTIVITY').length;
       const wsCnt = Object.values(b.learningSubs || {}).filter(x => x.type === 'WORKSHEET').length;
-      const sumTotal = b.summaryRow ? b.summaryRow.total : '0';
-      const sumGrade = b.summaryRow ? b.summaryRow.grade : '-';
+      const sumTotal = hasScoreVal(live.total) ? live.total : '0';
+      const sumGrade = fmtScoreVal(live.grade);
+      const unitMaxById = { 1: mx.u1, 2: mx.u2, 3: mx.u3, 4: mx.u4 };
+      const unitValById = { 1: live.u1, 2: live.u2, 3: live.u3, 4: live.u4 };
+      const hourlyMaxById = { 1: hMx.h1, 2: hMx.h2, 3: hMx.h3, 4: hMx.h4 };
+      const hourlyValById = { 1: live.hourly.h1, 2: live.hourly.h2, 3: live.hourly.h3, 4: live.hourly.h4 };
 
       return `
         <div class="c-card p-4 mb-4">
@@ -3153,9 +3344,9 @@
               </div>
             </div>
             <div class="col-6 col-md-3">
-              <div class="p-3 rounded-3 border" style="background:rgba(255,255,255,0.62);">
+              <div class="p-3 rounded-3 border" style="background:rgba(255,255,255,0.62);cursor:pointer;" onclick="app.activeTab='grades'; render();">
                 <div class="small text-muted">📊 คะแนนรวม / เกรด</div>
-                <div class="fs-4 fw-bold" style="color:var(--ok);">${esc(sumTotal)} <span class="fs-6 fw-normal text-muted">(เกรด ${esc(sumGrade)})</span></div>
+                <div class="fs-4 fw-bold" style="color:var(--ok);">${esc(sumTotal)}<span class="fs-6 fw-normal text-muted">/${mx.total} (${esc(sumGrade)})</span></div>
               </div>
             </div>
           </div>
@@ -3163,7 +3354,12 @@
 
         <h6 class="fw-bold mb-3" style="color:var(--navy);">โครงสร้างหน่วยการเรียนรู้ทั้ง 4 หน่วย (20 ชั่วโมง)</h6>
         <div class="row g-3">
-          ${b.units.map(u => `
+          ${b.units.map(u => {
+            const uv = unitValById[u.id];
+            const um = unitMaxById[u.id] || 20;
+            const hv = hourlyValById[u.id];
+            const hm = hourlyMaxById[u.id] || 4;
+            return `
             <div class="col-md-6">
               <div class="c-card p-3 h-100 d-flex flex-column justify-content-between" style="cursor:pointer;"
                 onclick="app.learnUnit=${u.id}; app.activeTab='learn'; render();">
@@ -3174,11 +3370,17 @@
                   </div>
                   <div class="fw-bold mb-1" style="color:var(--navy);">${esc(u.title)}</div>
                   <p class="small text-muted mb-2">${esc(u.desc)}</p>
+                  <div class="d-flex flex-wrap gap-1 mb-2">
+                    <span class="badge ${hasScoreVal(uv) ? 'badge-soft-ok' : 'bg-light text-muted border'}" style="font-size:0.72rem;">
+                      ${hasScoreVal(uv) ? `🎯 หน่วยที่ ${u.id}: ${esc(uv)} / ${um}` : `🎯 หน่วยที่ ${u.id}: ยังไม่สอบ`}
+                    </span>
+                    ${hasScoreVal(hv) ? `<span class="badge badge-soft-warn" style="font-size:0.72rem;">⏱️ รายชั่วโมง: ${esc(hv)} / ${hm}</span>` : ''}
+                  </div>
                 </div>
                 <div class="small fw-semibold text-end pt-2 border-top" style="color:var(--navy);">เปิดสื่อและใบงานหน่วยที่ ${u.id} →</div>
               </div>
-            </div>
-          `).join('')}
+            </div>`;
+          }).join('')}
         </div>
       `;
     }
@@ -3432,8 +3634,23 @@
 
     function renderGradesTab() {
       const b = app.boot;
-      const sum = b.summaryRow;
       const mx = getCoreExamMaxMap(b.exams);
+      const hMx = getHourlyExamMaxMap(b.exams);
+      const live = computeStudentLiveSummary(b);
+      const totalNum = hasScoreVal(live.total) ? Number(live.total) : 0;
+      const totalPct = mx.total > 0 ? Math.min(100, Math.round((totalNum / mx.total) * 1000) / 10) : 0;
+      const unitCards = [
+        { label: `หน่วย 1 (${mx.u1})`, val: live.u1, code: 'UNIT1', max: mx.u1 },
+        { label: `หน่วย 2 (${mx.u2})`, val: live.u2, code: 'UNIT2', max: mx.u2 },
+        { label: `หน่วย 3 (${mx.u3})`, val: live.u3, code: 'UNIT3', max: mx.u3 },
+        { label: `หน่วย 4 (${mx.u4})`, val: live.u4, code: 'UNIT4', max: mx.u4 }
+      ];
+      const hourlyCards = [
+        { label: `ช.1 (${hMx.h1})`, val: live.hourly.h1, code: 'HOURLY1' },
+        { label: `ช.2 (${hMx.h2})`, val: live.hourly.h2, code: 'HOURLY2' },
+        { label: `ช.3 (${hMx.h3})`, val: live.hourly.h3, code: 'HOURLY3' },
+        { label: `ช.4 (${hMx.h4})`, val: live.hourly.h4, code: 'HOURLY4' }
+      ];
       return `
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
           <div>
@@ -3443,18 +3660,60 @@
           <button class="btn btn-sm btn-outline-navy" onclick="refreshBootstrap(false)">↻ รีเฟรชคะแนน</button>
         </div>
 
-        ${sum ? `
-          <div class="c-card p-3 mb-4">
-            <div class="row g-2 text-center">
-              <div class="col-4 col-md-2"><div class="small text-muted">หน่วย 1 (${mx.u1})</div><div class="fw-bold fs-5">${esc(sum.u1 || '-')}</div></div>
-              <div class="col-4 col-md-2"><div class="small text-muted">หน่วย 2 (${mx.u2})</div><div class="fw-bold fs-5">${esc(sum.u2 || '-')}</div></div>
-              <div class="col-4 col-md-2"><div class="small text-muted">หน่วย 3 (${mx.u3})</div><div class="fw-bold fs-5">${esc(sum.u3 || '-')}</div></div>
-              <div class="col-4 col-md-2"><div class="small text-muted">หน่วย 4 (${mx.u4})</div><div class="fw-bold fs-5">${esc(sum.u4 || '-')}</div></div>
-              <div class="col-4 col-md-2"><div class="small text-muted">กลาง(${mx.mid})/ปลาย(${mx.fin})</div><div class="fw-bold fs-5">${esc(sum.mid || '-')} / ${esc(sum.fin || '-')}</div></div>
-              <div class="col-4 col-md-2"><div class="small text-muted">รวม ${mx.total} (เกรด)</div><div class="fw-bold fs-5" style="color:var(--ok);">${esc(sum.total || '0')} (${esc(sum.grade || '-')})</div></div>
+        <div class="c-card p-3 mb-3">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <div class="small fw-bold" style="color:var(--navy);">📌 สรุปคะแนนรายหน่วยและคะแนนรวม (เต็ม ${mx.total} คะแนน)</div>
+            <div class="small text-muted">${live.hasAnyCore ? `ความคืบหน้า ${totalPct}%` : 'ยังไม่มีคะแนนสอบจริงชุดหลัก'}</div>
+          </div>
+          <div class="row g-2 text-center">
+            ${unitCards.map(uc => {
+              const bd = (live.breakdown || {})[uc.code];
+              const subTxt = bd ? `ป:${bd.mcq}${bd.essayMax > 0 ? ` + ข:${bd.essay}${bd.pendingEssay ? '*' : ''}` : ''}` : (hasScoreVal(uc.val) ? 'บันทึกแล้ว' : 'ยังไม่สอบ');
+              return `<div class="col-4 col-md-2">
+                <div class="p-2 rounded-3 border h-100" style="background:rgba(255,255,255,0.62);">
+                  <div class="small text-muted" style="font-size:0.75rem;">${uc.label}</div>
+                  <div class="fw-bold fs-5" style="color:${hasScoreVal(uc.val) ? 'var(--navy)' : 'var(--muted)'};">${esc(fmtScoreVal(uc.val))}</div>
+                  <div class="text-muted" style="font-size:0.67rem;">${esc(subTxt)}</div>
+                </div>
+              </div>`;
+            }).join('')}
+            <div class="col-4 col-md-2">
+              <div class="p-2 rounded-3 border h-100" style="background:rgba(255,255,255,0.62);">
+                <div class="small text-muted" style="font-size:0.75rem;">กลาง(${mx.mid})/ปลาย(${mx.fin})</div>
+                <div class="fw-bold fs-5" style="color:${hasScoreVal(live.mid) || hasScoreVal(live.fin) ? 'var(--navy)' : 'var(--muted)'};">${esc(fmtScoreVal(live.mid))} / ${esc(fmtScoreVal(live.fin))}</div>
+                <div class="text-muted" style="font-size:0.67rem;">สอบวัดผลกลาง/ปลาย</div>
+              </div>
+            </div>
+            <div class="col-4 col-md-2">
+              <div class="p-2 rounded-3 border h-100" style="background:linear-gradient(135deg,rgba(16,185,129,0.12),rgba(250,204,21,0.18));">
+                <div class="small text-muted" style="font-size:0.75rem;">รวม ${mx.total} (เกรด)</div>
+                <div class="fw-bold fs-5" style="color:var(--ok);">${esc(hasScoreVal(live.total) ? live.total : '0')} (${esc(fmtScoreVal(live.grade))})</div>
+                <div class="text-muted" style="font-size:0.67rem;">${live.hasAnyCore ? `${totalPct}%` : 'รอผลสอบจริง'}</div>
+              </div>
             </div>
           </div>
-        ` : ''}
+          <div class="tc-progress-track mt-3" style="height:8px;"><div class="tc-progress-fill" style="width:${totalPct}%;"></div></div>
+        </div>
+
+        <div class="c-card p-3 mb-4" style="background:linear-gradient(95deg,rgba(254,249,195,0.42),rgba(209,250,229,0.32));">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <div class="small fw-bold" style="color:var(--navy);">⏱️ คะแนนข้อสอบรายชั่วโมง (ช.1–ช.4)</div>
+            <div class="small text-muted">ใช้ฝึกทบทวนประจำหน่วย (ไม่นับรวมในคะแนนเต็ม ${mx.total})</div>
+          </div>
+          <div class="row g-2 text-center">
+            ${hourlyCards.map(hc => {
+              const det = (live.hourly.details || {})[hc.code];
+              const subTxt = det ? `ป:${det.mcq}${det.essayMax > 0 ? ` + ข:${det.essay}` : ''}` : 'ยังไม่สอบ';
+              return `<div class="col-6 col-md-3">
+                <div class="p-2 rounded-3 border bg-white bg-opacity-75">
+                  <div class="small text-muted" style="font-size:0.75rem;">${hc.label}</div>
+                  <div class="fw-bold fs-5" style="color:${hasScoreVal(hc.val) ? 'var(--navy)' : 'var(--muted)'};">${esc(fmtScoreVal(hc.val))}</div>
+                  <div class="text-muted" style="font-size:0.67rem;">${esc(subTxt)}</div>
+                </div>
+              </div>`;
+            }).join('')}
+          </div>
+        </div>
 
         <div class="c-card mb-4 overflow-hidden">
           <div class="c-card-header">ผลการสอบรายชั่วโมง รายหน่วย กลางภาค และปลายภาค (รวมปรนัย + เขียนตอบ)</div>
@@ -3602,6 +3861,10 @@
       // ---------------------------------------------------------------------
       if (app.teacherSubTab === 'overview') {
         const roomStats = td.roomStats || [];
+        const mx = getCoreExamMaxMap(td.exams);
+        const fmtRoomAvg = (v, cnt) => (v !== null && v !== undefined && !isNaN(Number(v)) && (cnt === undefined || cnt > 0))
+          ? `<div class="fw-semibold">${esc(fmtScoreVal(v))}</div>${cnt !== undefined ? `<div class="text-muted" style="font-size:0.65rem;">(${cnt} คน)</div>` : ''}`
+          : '<span class="text-muted">-</span>';
         workspaceHtml = `
           <div class="c-card p-3 mb-3">
             <div class="fw-bold small mb-2" style="color:var(--navy);">⚡ ทางลัดการจัดการด่วน</div>
@@ -3626,7 +3889,7 @@
 
           <div class="c-card overflow-hidden">
             <div class="c-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-              <span>🏫 สถิติความก้าวหน้าและคะแนนเฉลี่ยแยกตามห้องเรียน (${roomStats.length} ห้อง)</span>
+              <span>🏫 สถิติความก้าวหน้าและคะแนนเฉลี่ยรายหน่วยแยกตามห้องเรียน (${roomStats.length} ห้อง)</span>
               <button class="btn btn-sm btn-outline-navy" ${app.tcBusy ? 'disabled' : ''} onclick="recalcAllSummaries()">🔄 คำนวณสรุปคะแนน 100 ใหม่</button>
             </div>
             <div class="table-responsive">
@@ -3635,30 +3898,43 @@
                   <tr>
                     <th>ห้อง</th>
                     <th>การเข้าใช้งานระบบ</th>
-                    <th class="text-center">งานที่ส่ง (ชิ้น)</th>
-                    <th class="text-center">มีคะแนนแล้ว</th>
-                    <th class="text-center">คะแนนเฉลี่ย (/100)</th>
-                    <th class="text-center">แจ้งเตือนสลับจอ</th>
+                    <th class="text-center">มีคะแนน<br>หน่วย</th>
+                    <th class="text-center">สอบราย<br>ชั่วโมง</th>
+                    <th class="text-center">น.1<br>(${mx.u1})</th>
+                    <th class="text-center">น.2<br>(${mx.u2})</th>
+                    <th class="text-center">น.3<br>(${mx.u3})</th>
+                    <th class="text-center">น.4<br>(${mx.u4})</th>
+                    <th class="text-center">กลาง<br>(${mx.mid})</th>
+                    <th class="text-center">ปลาย<br>(${mx.fin})</th>
+                    <th class="text-center">เฉลี่ยรวม<br>(${mx.total})</th>
+                    <th class="text-center">สลับจอ</th>
                     <th class="text-end">ดูรายชื่อ</th>
                   </tr>
                 </thead>
                 <tbody>
                   ${roomStats.map(rs => {
                     const pct = rs.totalStudents > 0 ? Math.round((rs.activeStudents / rs.totalStudents) * 100) : 0;
+                    const uc = rs.unitCounts || {};
                     return `
                     <tr>
                       <td class="fw-bold" style="color:var(--navy);">${esc(rs.room)}</td>
-                      <td style="min-width:170px;">
-                        <div class="d-flex justify-content-between mb-1" style="font-size:0.78rem;">
+                      <td style="min-width:140px;">
+                        <div class="d-flex justify-content-between mb-1" style="font-size:0.76rem;">
                           <span>${rs.activeStudents}/${rs.totalStudents} คน</span><span class="fw-semibold">${pct}%</span>
                         </div>
                         <div class="tc-progress-track"><div class="tc-progress-fill" style="width:${pct}%;"></div></div>
                       </td>
-                      <td class="text-center fw-semibold">${rs.workSubmissions}</td>
-                      <td class="text-center">${rs.gradedSummaries} คน</td>
-                      <td class="text-center"><span class="fw-bold" style="color:var(--ok);">${rs.gradedSummaries > 0 ? rs.avgTotal : '-'}</span></td>
-                      <td class="text-center">${rs.switchAlerts > 0 ? `<span class="badge badge-soft-danger">🛡️ ${rs.switchAlerts} ครั้ง</span>` : `<span class="badge badge-soft-ok">0</span>`}</td>
-                      <td class="text-end"><button class="btn btn-sm btn-outline-navy py-0 px-2" onclick="app.teacherSubTab='gradebook'; app.memberRoomFilter='${esc(rs.room)}'; render();">ดูห้องนี้</button></td>
+                      <td class="text-center">${rs.gradedSummaries > 0 ? `<span class="badge badge-soft-ok">${rs.gradedSummaries} คน</span>` : '<span class="text-muted">0</span>'}</td>
+                      <td class="text-center">${(rs.hourlyParticipants || 0) > 0 ? `<span class="badge badge-soft-warn">${rs.hourlyParticipants} คน</span>` : '<span class="text-muted">0</span>'}</td>
+                      <td class="text-center">${fmtRoomAvg(rs.avgU1, uc.u1)}</td>
+                      <td class="text-center">${fmtRoomAvg(rs.avgU2, uc.u2)}</td>
+                      <td class="text-center">${fmtRoomAvg(rs.avgU3, uc.u3)}</td>
+                      <td class="text-center">${fmtRoomAvg(rs.avgU4, uc.u4)}</td>
+                      <td class="text-center">${fmtRoomAvg(rs.avgMid, uc.mid)}</td>
+                      <td class="text-center">${fmtRoomAvg(rs.avgFin, uc.fin)}</td>
+                      <td class="text-center"><span class="fw-bold" style="color:var(--ok);">${rs.gradedSummaries > 0 ? esc(fmtScoreVal(rs.avgTotal)) : '-'}</span></td>
+                      <td class="text-center">${rs.switchAlerts > 0 ? `<span class="badge badge-soft-danger">🛡️ ${rs.switchAlerts}</span>` : `<span class="badge badge-soft-ok">0</span>`}</td>
+                      <td class="text-end"><button class="btn btn-sm btn-outline-navy py-0 px-2" onclick="app.teacherSubTab='gradebook'; app.memberRoomFilter='${esc(rs.room)}'; app.tcGradeView='${rs.gradedSummaries === 0 && (rs.hourlyParticipants || 0) > 0 ? 'hourly' : 'core'}'; render();">ดูห้องนี้</button></td>
                     </tr>`;
                   }).join('')}
                 </tbody>
@@ -4176,27 +4452,114 @@
       }
 
       // ---------------------------------------------------------------------
-      // Workspace 5: สมุดพกคะแนน & ทะเบียนนักเรียน (CRUD + CSV Export)
+      // Workspace 5: สมุดพกคะแนน & ทะเบียนนักเรียน (CRUD + CSV Export + รายหน่วย/รายชั่วโมง)
       // ---------------------------------------------------------------------
       else if (app.teacherSubTab === 'gradebook') {
         const q = (app.memberQuery || '').toLowerCase();
+        const gView = app.tcGradeView || 'core';
+        const sFilter = app.tcGradeScoreFilter || 'all';
+        const getMemberSortTotal = m => (m && m.summary && hasScoreVal(m.summary.total)) ? Number(m.summary.total) : null;
+        const memberHasAnyScore = m => {
+          const hasCore = Boolean(m && m.summary && hasScoreVal(m.summary.total));
+          const hasHr = Boolean(m && m.hourly && Number(m.hourly.attemptedCount) > 0);
+          if (gView === 'hourly') return hasHr;
+          if (gView === 'core') return hasCore;
+          return hasCore || hasHr;
+        };
+
         const filteredMembers = allMembers.filter(m => {
           const matchRoom = app.memberRoomFilter === 'all' || m.room === app.memberRoomFilter;
           const matchQ = !q || m.studentName.toLowerCase().includes(q) || m.studentId.toLowerCase().includes(q);
-          return matchRoom && matchQ;
+          let matchScore = true;
+          if (sFilter === 'scored') matchScore = m.role !== 'TEACHER' && memberHasAnyScore(m);
+          else if (sFilter === 'unscored') matchScore = m.role !== 'TEACHER' && !memberHasAnyScore(m);
+          return matchRoom && matchQ && matchScore;
         }).sort((a, b) => {
           if (app.tcGradeSort === 'total_desc') {
-            return (Number(b.summary && b.summary.total) || -1) - (Number(a.summary && a.summary.total) || -1);
+            const av = getMemberSortTotal(a);
+            const bv = getMemberSortTotal(b);
+            if (av === null && bv === null) return String(a.room).localeCompare(String(b.room)) || ((Number(a.number) || 0) - (Number(b.number) || 0));
+            if (av === null) return 1;
+            if (bv === null) return -1;
+            return bv - av;
           }
           if (app.tcGradeSort === 'total_asc') {
-            return (Number(a.summary && a.summary.total) || 999) - (Number(b.summary && b.summary.total) || 999);
+            const av = getMemberSortTotal(a);
+            const bv = getMemberSortTotal(b);
+            if (av === null && bv === null) return String(a.room).localeCompare(String(b.room)) || ((Number(a.number) || 0) - (Number(b.number) || 0));
+            if (av === null) return 1;
+            if (bv === null) return -1;
+            return av - bv;
           }
           return String(a.room).localeCompare(String(b.room)) || ((Number(a.number) || 0) - (Number(b.number) || 0));
         });
 
         const mx = getCoreExamMaxMap(td.exams);
+        const hMx = getHourlyExamMaxMap(td.exams);
+        const showCoreCols = gView === 'core' || gView === 'all';
+        const showHourlyCols = gView === 'hourly' || gView === 'all';
+        const coreColsMeta = [
+          { key: 'u1', code: 'UNIT1', label: 'น.1', max: mx.u1 },
+          { key: 'u2', code: 'UNIT2', label: 'น.2', max: mx.u2 },
+          { key: 'u3', code: 'UNIT3', label: 'น.3', max: mx.u3 },
+          { key: 'u4', code: 'UNIT4', label: 'น.4', max: mx.u4 },
+          { key: 'mid', code: 'MIDTERM', label: 'กลาง', max: mx.mid },
+          { key: 'fin', code: 'FINAL', label: 'ปลาย', max: mx.fin }
+        ];
+        const hourlyColsMeta = [
+          { key: 'h1', code: 'HOURLY1', label: 'ช.1', max: hMx.h1 },
+          { key: 'h2', code: 'HOURLY2', label: 'ช.2', max: hMx.h2 },
+          { key: 'h3', code: 'HOURLY3', label: 'ช.3', max: hMx.h3 },
+          { key: 'h4', code: 'HOURLY4', label: 'ช.4', max: hMx.h4 }
+        ];
+
+        const filteredStudents = filteredMembers.filter(m => m.role !== 'TEACHER');
+        const avgCell = (getter) => {
+          const vals = filteredStudents.map(getter).filter(v => hasScoreVal(v)).map(Number);
+          if (!vals.length) return '-';
+          return String(Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 100) / 100) + ' <div class="text-muted fw-normal" style="font-size:0.65rem;">(' + vals.length + ' คน)</div>';
+        };
+        const renderUnitCell = (m, col) => {
+          const sm = m.summary || {};
+          const bd = (m.unitBreakdown || {})[col.code];
+          const val = sm[col.key];
+          if (!hasScoreVal(val)) return '<td class="text-center text-muted">-</td>';
+          const titleTxt = bd ? `ปรนัย ${bd.mcq}/${bd.mcqMax} + เขียนตอบ ${bd.essay}/${bd.essayMax}${bd.pendingEssay ? ' (รอครูยืนยัน)' : ''}` : '';
+          const subTxt = bd && bd.essayMax > 0
+            ? `<div class="text-muted" style="font-size:0.63rem;line-height:1.1;">ป:${bd.mcq} ข:${bd.essay}${bd.pendingEssay ? '*' : ''}</div>`
+            : '';
+          return `<td class="text-center" title="${esc(titleTxt)}"><div class="fw-semibold">${esc(fmtScoreVal(val))}</div>${subTxt}</td>`;
+        };
+        const renderHourlyCell = (m, col) => {
+          const hr = m.hourly || {};
+          const det = (hr.details || {})[col.code];
+          const val = hr[col.key];
+          if (!hasScoreVal(val)) return '<td class="text-center text-muted">-</td>';
+          const titleTxt = det ? `ปรนัย ${det.mcq}/${det.mcqMax}${det.essayMax > 0 ? ` + เขียนตอบ ${det.essay}/${det.essayMax}` : ''}` : '';
+          const subTxt = det && det.essayMax > 0
+            ? `<div class="text-muted" style="font-size:0.63rem;line-height:1.1;">ป:${det.mcq} ข:${det.essay}</div>`
+            : '';
+          return `<td class="text-center" style="background:rgba(254,249,195,0.22);" title="${esc(titleTxt)}"><div class="fw-semibold">${esc(fmtScoreVal(val))}</div>${subTxt}</td>`;
+        };
+        const scoredCoreCount = studentsOnly.filter(m => m.summary && hasScoreVal(m.summary.total)).length;
+        const scoredHourlyCount = studentsOnly.filter(m => m.hourly && Number(m.hourly.attemptedCount) > 0).length;
+
         workspaceHtml = `
           <div class="tc-toolbar mb-3">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+              <div class="d-flex flex-wrap gap-1">
+                <button class="filter-pill ${gView === 'core' ? 'active' : ''}" onclick="app.tcGradeView='core'; render();">📊 รายหน่วย 100 (${scoredCoreCount} คน)</button>
+                <button class="filter-pill ${gView === 'hourly' ? 'active' : ''}" onclick="app.tcGradeView='hourly'; render();">⏱️ รายชั่วโมง ช.1–4 (${scoredHourlyCount} คน)</button>
+                <button class="filter-pill ${gView === 'all' ? 'active' : ''}" onclick="app.tcGradeView='all'; render();">📋 ครบทุกชุด</button>
+              </div>
+              <div class="d-flex flex-wrap gap-1">
+                ${[
+                  { id: 'all', label: 'ทุกคน' },
+                  { id: 'scored', label: 'มีคะแนนแล้ว' },
+                  { id: 'unscored', label: 'ยังไม่มีคะแนน' }
+                ].map(f => `<button class="btn btn-sm ${sFilter === f.id ? 'btn-navy' : 'btn-outline-navy'}" style="min-height:30px;font-size:0.78rem;" onclick="app.tcGradeScoreFilter='${f.id}'; render();">${f.label}</button>`).join('')}
+              </div>
+            </div>
             <div class="row g-2 align-items-center mb-2">
               <div class="col-sm-4"><input type="text" class="form-control form-control-sm" value="${esc(app.memberQuery)}" placeholder="🔍 ค้นหาชื่อ หรือรหัส..." oninput="app.memberQuery=this.value; render();"></div>
               <div class="col-6 col-sm-4">
@@ -4214,7 +4577,10 @@
               </div>
             </div>
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
-              <div class="small text-muted">แสดง <strong>${filteredMembers.length}</strong> รายชื่อ (รวมปรนัย ${mx.mcqSum} + เขียนตอบ ${mx.essSum} = ${mx.total} คะแนน)</div>
+              <div class="small text-muted">
+                แสดง <strong>${filteredMembers.length}</strong> รายชื่อ • รวมชุดหลักปรนัย ${mx.mcqSum} + เขียนตอบ ${mx.essSum} = <strong>${mx.total} คะแนน</strong>
+                ${showHourlyCols ? ' • <span class="text-muted">ช.1–4 ใช้ฝึกทบทวน ไม่นับรวมใน 100 คะแนน</span>' : ''}
+              </div>
               <div class="d-flex flex-wrap gap-1">
                 <button class="btn btn-sm btn-navy" onclick="openTeacherModal('MEMBER', null)">➕ เพิ่มสมาชิก</button>
                 <button class="btn btn-sm btn-outline-navy" ${app.tcBusy ? 'disabled' : ''} onclick="recalcAllSummaries()">🔄 คำนวณคะแนนใหม่</button>
@@ -4229,40 +4595,45 @@
                 <thead class="table-light sticky-top">
                   <tr>
                     <th>ห้อง</th><th>เลขที่</th><th>รหัส</th><th>ชื่อ-นามสกุล</th>
-                    <th class="text-center">น.1<br>(${mx.u1})</th><th class="text-center">น.2<br>(${mx.u2})</th>
-                    <th class="text-center">น.3<br>(${mx.u3})</th><th class="text-center">น.4<br>(${mx.u4})</th>
-                    <th class="text-center">กลาง<br>(${mx.mid})</th><th class="text-center">ปลาย<br>(${mx.fin})</th>
-                    <th class="text-center">รวม<br>(${mx.total})</th><th class="text-center">เกรด</th>
+                    ${showCoreCols ? coreColsMeta.map(c => `<th class="text-center">${c.label}<br>(${c.max})</th>`).join('') + `<th class="text-center">รวม<br>(${mx.total})</th><th class="text-center">เกรด</th>` : ''}
+                    ${showHourlyCols ? hourlyColsMeta.map(c => `<th class="text-center" style="background:rgba(254,249,195,0.45);">${c.label}<br>(${c.max})</th>`).join('') : ''}
                     <th class="text-center">อ่าน/ส่งงาน</th><th>เข้าใช้ล่าสุด</th><th class="text-end">จัดการ</th>
                   </tr>
                 </thead>
                 <tbody>
-                  ${filteredMembers.map(m => {
-                    const sm = m.summary || {};
-                    const isT = m.role === 'TEACHER';
-                    return `
-                    <tr>
-                      <td>${esc(m.room)}</td>
-                      <td>${m.number || '-'}</td>
-                      <td class="font-monospace">${esc(m.studentId)}</td>
-                      <td class="fw-semibold">${esc(m.studentName)}${isT ? ' <span class="badge badge-soft-ok">ครู</span>' : ''}</td>
-                      <td class="text-center">${esc(sm.u1 || '-')}</td>
-                      <td class="text-center">${esc(sm.u2 || '-')}</td>
-                      <td class="text-center">${esc(sm.u3 || '-')}</td>
-                      <td class="text-center">${esc(sm.u4 || '-')}</td>
-                      <td class="text-center">${esc(sm.mid || '-')}</td>
-                      <td class="text-center">${esc(sm.fin || '-')}</td>
-                      <td class="text-center fw-bold" style="color:var(--navy);">${esc(sm.total || '-')}</td>
-                      <td class="text-center fw-bold" style="color:var(--ok);">${esc(sm.grade || '-')}</td>
-                      <td class="text-center text-muted">${m.readCount || 0} / ${m.workCount || 0}</td>
-                      <td class="text-muted" style="font-size:0.76rem;">${esc(m.lastLogin || '-')}</td>
-                      <td class="text-end text-nowrap">
-                        <button class="btn btn-sm btn-outline-navy py-0 px-2" onclick="openTeacherModalById('MEMBER', '${esc(m.studentId)}')">✏️</button>
-                        ${m.studentId !== 'T001' ? `<button class="btn btn-sm btn-outline-danger py-0 px-2" onclick="deleteTcMember('${esc(m.studentId)}', '${esc(m.studentName)}')">🗑️</button>` : ''}
-                      </td>
-                    </tr>`;
-                  }).join('')}
+                  ${filteredMembers.length === 0
+                    ? `<tr><td colspan="20" class="text-center text-muted py-4">ไม่พบรายชื่อนักเรียนที่ตรงกับตัวกรอง</td></tr>`
+                    : filteredMembers.map(m => {
+                      const sm = m.summary || {};
+                      const isT = m.role === 'TEACHER';
+                      return `
+                      <tr>
+                        <td>${esc(m.room)}</td>
+                        <td>${m.number || '-'}</td>
+                        <td class="font-monospace">${esc(m.studentId)}</td>
+                        <td class="fw-semibold">${esc(m.studentName)}${isT ? ' <span class="badge badge-soft-ok">ครู</span>' : ''}</td>
+                        ${showCoreCols ? coreColsMeta.map(c => renderUnitCell(m, c)).join('') + `
+                          <td class="text-center fw-bold" style="color:var(--navy);">${esc(fmtScoreVal(sm.total))}</td>
+                          <td class="text-center fw-bold" style="color:var(--ok);">${esc(fmtScoreVal(sm.grade))}</td>` : ''}
+                        ${showHourlyCols ? hourlyColsMeta.map(c => renderHourlyCell(m, c)).join('') : ''}
+                        <td class="text-center text-muted">${m.readCount || 0} / ${m.workCount || 0}</td>
+                        <td class="text-muted" style="font-size:0.76rem;">${esc(m.lastLogin || '-')}</td>
+                        <td class="text-end text-nowrap">
+                          <button class="btn btn-sm btn-outline-navy py-0 px-2" onclick="openTeacherModalById('MEMBER', '${esc(m.studentId)}')">✏️</button>
+                          ${m.studentId !== 'T001' ? `<button class="btn btn-sm btn-outline-danger py-0 px-2" onclick="deleteTcMember('${esc(m.studentId)}', '${esc(m.studentName)}')">🗑️</button>` : ''}
+                        </td>
+                      </tr>`;
+                    }).join('')}
                 </tbody>
+                ${filteredStudents.length > 0 ? `
+                <tfoot class="table-light fw-semibold">
+                  <tr>
+                    <td colspan="4" class="text-end">ค่าเฉลี่ยกลุ่มที่กรอง (${filteredStudents.length} คน)</td>
+                    ${showCoreCols ? coreColsMeta.map(c => `<td class="text-center">${avgCell(m => m.summary && m.summary[c.key])}</td>`).join('') + `<td class="text-center" style="color:var(--navy);">${avgCell(m => m.summary && m.summary.total)}</td><td class="text-center">-</td>` : ''}
+                    ${showHourlyCols ? hourlyColsMeta.map(c => `<td class="text-center" style="background:rgba(254,249,195,0.4);">${avgCell(m => m.hourly && m.hourly[c.key])}</td>`).join('') : ''}
+                    <td colspan="3" class="text-muted small">ป=ปรนัย • ข=เขียนตอบ • *=รอยืนยัน</td>
+                  </tr>
+                </tfoot>` : ''}
               </table>
             </div>
           </div>
