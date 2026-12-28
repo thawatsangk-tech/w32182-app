@@ -1542,31 +1542,44 @@
         if (!app.examActive || app.suppressAntiCheat) return;
         const w = window.innerWidth || 0;
         const h = window.innerHeight || 0;
-        if (!app.initialViewport.w || !app.initialViewport.h) {
-          app.initialViewport = { w: w, h: h };
+        const outerW = window.outerWidth || 0;
+        const dpr = window.devicePixelRatio || 1;
+        if (!app.initialViewport || !app.initialViewport.w || !app.initialViewport.h) {
+          app.initialViewport = { w: w, h: h, outerW: outerW, dpr: dpr };
           return;
         }
         const isStudent = !app.session || app.session.role !== 'TEACHER';
-        const availW = (window.screen && window.screen.availWidth) || 0;
+        const isTouchCoarse = Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+        const sameDpr = Math.abs(dpr - (app.initialViewport.dpr || dpr)) < 0.05;
+        const sameOuterW = outerW > 0 && app.initialViewport.outerW > 0 && Math.abs(outerW - app.initialViewport.outerW) <= 40;
+        const sidePanelOpened = !isTouchCoarse && sameDpr && (
+          (sameOuterW && w <= app.initialViewport.w - 200) ||
+          isSidePanelNarrow_()
+        );
         const isTyping = document.activeElement && document.activeElement.tagName === 'TEXTAREA';
-        const shrunkW = (w < app.initialViewport.w * 0.88) || (app.initialViewport.w - w >= 180) || (isStudent && availW >= 1024 && w < availW * 0.84);
-        const shrunkH = !isTyping && h < app.initialViewport.h * 0.72;
-        if (shrunkW || shrunkH) {
+        const shrunkW = sidePanelOpened || (!isTouchCoarse && sameDpr && w < app.initialViewport.w * 0.80);
+        const shrunkH = !isTouchCoarse && !isTyping && sameDpr && h < app.initialViewport.h * 0.72;
+        if (sidePanelOpened || shrunkW || shrunkH) {
           const now = Date.now();
           if (now - app.lastResizeTs >= 1200) {
             app.lastResizeTs = now;
             triggerStealthSwitch();
           }
-          if (isStudent && shrunkW && !app.sidePanelLocked) {
+          if (isStudent && sidePanelOpened && !app.sidePanelLocked) {
             app.sidePanelLocked = true;
-            app.sidePanelReason = 'ตรวจพบการเปิดแถบด้านข้าง (เช่น Gemini / Sidebar) หรือย่อหน้าต่างระหว่างสอบ';
+            app.sidePanelReason = 'ตรวจพบการเปิดแถบด้านข้าง (เช่น Gemini / Sidebar) ระหว่างสอบ';
             render();
           }
-        } else if (app.sidePanelLocked) {
-          app.sidePanelLocked = false;
-          app.sidePanelReason = '';
-          stealthReshuffleAll();
-          render();
+        } else {
+          if (isTouchCoarse || !sameDpr || !sameOuterW) {
+            app.initialViewport = { w: w, h: h, outerW: outerW, dpr: dpr };
+          }
+          if (app.sidePanelLocked && !isSidePanelNarrow_()) {
+            app.sidePanelLocked = false;
+            app.sidePanelReason = '';
+            stealthReshuffleAll();
+            render();
+          }
         }
       });
       document.addEventListener('keydown', function(e) {
@@ -1585,11 +1598,17 @@
 
     function isSidePanelNarrow_() {
       if (app.session && app.session.role === 'TEACHER') return false;
+      const isTouchCoarse = Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+      if (isTouchCoarse) return false;
       const w = window.innerWidth || 0;
-      const availW = (window.screen && window.screen.availWidth) || 0;
-      if (availW >= 1024 && w > 0 && w < availW * 0.84) return true;
+      const outerW = window.outerWidth || 0;
+      const dpr = window.devicePixelRatio || 1;
+      const isIntDpr = Math.abs(dpr - Math.round(dpr)) < 0.04;
+      if (outerW >= 760 && w > 0 && isIntDpr && (outerW - w) >= 260) return true;
       if (app.examActive && app.initialViewport && app.initialViewport.w > 0) {
-        if (w < app.initialViewport.w * 0.88 || (app.initialViewport.w - w >= 180)) return true;
+        const sameDpr = Math.abs(dpr - (app.initialViewport.dpr || dpr)) < 0.05;
+        const sameOuterW = outerW > 0 && app.initialViewport.outerW > 0 && Math.abs(outerW - app.initialViewport.outerW) <= 40;
+        if (sameDpr && sameOuterW && w <= app.initialViewport.w - 200) return true;
       }
       return false;
     }
@@ -1598,7 +1617,7 @@
       const ex = (app.boot.exams || []).find(e => e.code === examCode);
       if (!ex) return;
       if (isSidePanelNarrow_()) {
-        showToast('กรุณาปิดแถบด้านข้าง (เช่น Gemini / Sidebar) และขยายหน้าต่างให้เต็มจอก่อนเริ่มทำข้อสอบ', 'danger');
+        showToast('กรุณาปิดแถบด้านข้าง (เช่น Gemini / Sidebar) ก่อนเริ่มทำข้อสอบ', 'danger');
         return;
       }
       const examMode = mode === 'trial' ? 'trial' : 'real';
@@ -1649,7 +1668,12 @@
           app.reshuffleCount = 0;
           app.lastSwitchTs = 0;
           app.lastResizeTs = 0;
-          app.initialViewport = { w: window.innerWidth || 0, h: window.innerHeight || 0 };
+          app.initialViewport = {
+            w: window.innerWidth || 0,
+            h: window.innerHeight || 0,
+            outerW: window.outerWidth || 0,
+            dpr: window.devicePixelRatio || 1
+          };
           bindStealthGuardsOnce();
 
           if (timerInterval) clearInterval(timerInterval);
