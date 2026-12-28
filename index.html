@@ -855,6 +855,8 @@
       lastSwitchTs: 0,
       lastResizeTs: 0,
       initialViewport: { w: 0, h: 0 },
+      sidePanelLocked: false,
+      sidePanelReason: '',
       stealthBound: false,
       bootLoadedAtMs: 0,
       toast: null
@@ -1544,8 +1546,10 @@
           app.initialViewport = { w: w, h: h };
           return;
         }
+        const isStudent = !app.session || app.session.role !== 'TEACHER';
+        const availW = (window.screen && window.screen.availWidth) || 0;
         const isTyping = document.activeElement && document.activeElement.tagName === 'TEXTAREA';
-        const shrunkW = (w < app.initialViewport.w * 0.88) || (app.initialViewport.w - w >= 180);
+        const shrunkW = (w < app.initialViewport.w * 0.88) || (app.initialViewport.w - w >= 180) || (isStudent && availW >= 1024 && w < availW * 0.84);
         const shrunkH = !isTyping && h < app.initialViewport.h * 0.72;
         if (shrunkW || shrunkH) {
           const now = Date.now();
@@ -1553,6 +1557,16 @@
             app.lastResizeTs = now;
             triggerStealthSwitch();
           }
+          if (isStudent && shrunkW && !app.sidePanelLocked) {
+            app.sidePanelLocked = true;
+            app.sidePanelReason = 'ตรวจพบการเปิดแถบด้านข้าง (เช่น Gemini / Sidebar) หรือย่อหน้าต่างระหว่างสอบ';
+            render();
+          }
+        } else if (app.sidePanelLocked) {
+          app.sidePanelLocked = false;
+          app.sidePanelReason = '';
+          stealthReshuffleAll();
+          render();
         }
       });
       document.addEventListener('keydown', function(e) {
@@ -1569,9 +1583,24 @@
       });
     }
 
+    function isSidePanelNarrow_() {
+      if (app.session && app.session.role === 'TEACHER') return false;
+      const w = window.innerWidth || 0;
+      const availW = (window.screen && window.screen.availWidth) || 0;
+      if (availW >= 1024 && w > 0 && w < availW * 0.84) return true;
+      if (app.examActive && app.initialViewport && app.initialViewport.w > 0) {
+        if (w < app.initialViewport.w * 0.88 || (app.initialViewport.w - w >= 180)) return true;
+      }
+      return false;
+    }
+
     function requestStartExam(examCode, mode) {
       const ex = (app.boot.exams || []).find(e => e.code === examCode);
       if (!ex) return;
+      if (isSidePanelNarrow_()) {
+        showToast('กรุณาปิดแถบด้านข้าง (เช่น Gemini / Sidebar) และขยายหน้าต่างให้เต็มจอก่อนเริ่มทำข้อสอบ', 'danger');
+        return;
+      }
       const examMode = mode === 'trial' ? 'trial' : 'real';
       if (ex.hasPassword && app.session.role !== 'TEACHER') {
         app.pwdModal = { exam: ex, mode: examMode };
@@ -1614,6 +1643,8 @@
           app.examResult = null;
           app.examActive = true;
           app.suppressAntiCheat = false;
+          app.sidePanelLocked = false;
+          app.sidePanelReason = '';
           app.switchCount = 0;
           app.reshuffleCount = 0;
           app.lastSwitchTs = 0;
@@ -1658,6 +1689,13 @@
     function confirmSubmitExam(isAuto) {
       const es = app.examSession;
       if (!es) return;
+      if (!isAuto && (app.sidePanelLocked || isSidePanelNarrow_())) {
+        app.sidePanelLocked = true;
+        app.sidePanelReason = 'ตรวจพบการเปิดแถบด้านข้าง (เช่น Gemini / Sidebar) หรือย่อหน้าต่างระหว่างสอบ';
+        render();
+        showToast('กรุณาปิดแถบด้านข้างและขยายหน้าต่างให้เต็มจอก่อนส่งข้อสอบ', 'danger');
+        return;
+      }
       const mcqUnanswered = es.questions.length - Object.keys(es.answers).length;
       const essayUnanswered = es.essays.filter(e => !(es.essayAnswers[String(e.essayNo)] || '').trim()).length;
       if (!isAuto) {
@@ -3107,6 +3145,44 @@
       const mcqDone = Object.keys(es.answers).length;
       const essayDone = es.essays.filter(e => (es.essayAnswers[String(e.essayNo)] || '').trim().length > 0).length;
       const curQ = es.questions[es.currentIndex];
+
+      if (app.sidePanelLocked || isSidePanelNarrow_()) {
+        app.sidePanelLocked = true;
+        return `
+          <div class="classic-topbar py-2 px-3">
+            <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2" style="max-width:1000px;">
+              <div class="min-w-0">
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                  <span class="badge bg-danger text-white">🔒 ระงับหน้าจอชั่วคราว</span>
+                  <span class="fw-bold small text-truncate">${esc(ex.name)}</span>
+                </div>
+                <div class="small opacity-75" style="font-size:0.78rem;">${esc(app.session.studentName)} (${esc(app.session.room)} เลขที่ ${app.session.number})</div>
+              </div>
+              <span id="liveTimerText" class="badge ${es.remainingSec <= 120 ? 'bg-danger text-white' : 'bg-warning text-dark'} px-3 py-2 timer-pill">
+                ⏱ ${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}
+              </span>
+            </div>
+          </div>
+          <div class="container py-5 px-3" style="max-width:680px;">
+            <div class="c-card p-4 p-sm-5 text-center border-danger">
+              <div class="fs-1 mb-2">🛡️</div>
+              <h4 class="fw-bold text-danger mb-2">ไม่อนุญาตให้เปิดแถบด้านข้างหรือย่อหน้าต่างระหว่างสอบ</h4>
+              <p class="small text-muted mb-3">
+                ${esc(app.sidePanelReason || 'ระบบตรวจพบการเปิดแถบด้านข้างเบราว์เซอร์ (เช่น Gemini / Sidebar) หรือหน้าต่างแคบกว่าปกติ')}
+                <br>ระบบได้ซ่อนโจทย์และระงับการส่งคำตอบชั่วคราว (บันทึกการสลับ/ย่อจอแล้ว <strong>${app.switchCount || 1}</strong> ครั้ง)
+              </p>
+              <div class="alert alert-warning small text-start mb-3">
+                <strong>วิธีทำข้อสอบต่อ:</strong>
+                <ol class="mb-0 mt-1 ps-3">
+                  <li>กดปิดแถบด้านข้าง (ปุ่ม ✕ มุมขวาบนของแถบ Gemini / Sidebar)</li>
+                  <li>ขยายหน้าต่างเบราว์เซอร์ให้เต็มความกว้างหน้าจอ</li>
+                </ol>
+              </div>
+              <button class="btn btn-navy fw-semibold px-4" onclick="if(!isSidePanelNarrow_()){ app.sidePanelLocked=false; app.sidePanelReason=''; stealthReshuffleAll(); render(); } else { showToast('กรุณาปิดแถบด้านข้างและขยายหน้าต่างให้เต็มจอก่อน', 'danger'); }">ตรวจสอบและกลับเข้าสู่การสอบ</button>
+            </div>
+          </div>
+        `;
+      }
 
       return `
         <div class="classic-topbar py-2 px-3">
