@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0f5c3a">
+  <meta name="robots" content="noindex, nofollow, noai, noimageai">
   <title>ระบบห้องเรียนออนไลน์และวัดประเมินผล | โรงเรียนบางสวรรค์วิทยาคม</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -1544,7 +1545,7 @@
           return;
         }
         const isTyping = document.activeElement && document.activeElement.tagName === 'TEXTAREA';
-        const shrunkW = w < app.initialViewport.w * 0.80;
+        const shrunkW = (w < app.initialViewport.w * 0.88) || (app.initialViewport.w - w >= 180);
         const shrunkH = !isTyping && h < app.initialViewport.h * 0.72;
         if (shrunkW || shrunkH) {
           const now = Date.now();
@@ -1557,8 +1558,13 @@
       document.addEventListener('keydown', function(e) {
         if (!app.examActive) return;
         const key = (e.key || '').toLowerCase();
-        if ((e.ctrlKey || e.metaKey) && (key === 'c' || key === 'u' || key === 'p')) {
+        if (e.key === 'F12' || ((e.ctrlKey || e.metaKey) && e.shiftKey && ['i', 'j', 'c', 'k'].includes(key))) {
           e.preventDefault();
+          return;
+        }
+        if ((e.ctrlKey || e.metaKey) && ['a', 'c', 'x', 'u', 'p', 's'].includes(key)) {
+          const isTextarea = document.activeElement && document.activeElement.tagName === 'TEXTAREA';
+          if (!(isTextarea && key === 'a')) e.preventDefault();
         }
       });
     }
@@ -3121,7 +3127,7 @@
           </div>
         </div>
 
-        <div class="container py-4 px-3 no-select" style="max-width:1000px;" oncontextmenu="return false;" oncopy="return false;">
+        <div class="container py-4 px-3 no-select" style="max-width:1000px;" oncontextmenu="return false;" oncopy="return false;" oncut="return false;" ondragstart="return false;">
           ${isTrial ? `
             <div class="alert alert-warning py-2 px-3 small mb-3">
               🧪 <strong>โหมดทดลองสอบ (ครั้งที่ ${ex.attemptNo || 1}/${ex.maxAttempts || 2}):</strong> คะแนนจากการทดลองสอบใช้สำหรับฝึกซ้อมและดูแนวข้อสอบเท่านั้น <strong>ไม่นับรวมเข้าเกรดจริง</strong>
@@ -3547,9 +3553,12 @@
               : (trialAllowed ? 'badge-soft-warn' : (realAllowed ? 'badge-soft-ok' : ((trialState.state === 'upcoming' || realState.state === 'upcoming') ? 'badge-soft-warn' : 'badge-soft-danger')));
             const essayRandText = (ex.essayPickCount > 0 && ex.essayPoolCount > ex.essayPickCount)
               ? ` (สุ่ม ${ex.essayPickCount}/${ex.essayPoolCount} ข้อ)` : '';
+            const srvBd = (b.unitBreakdown || {})[ex.code] || null;
             const totalMax = ex.totalMax !== undefined ? ex.totalMax : Math.round(((Number(ex.maxScore) || 0) + (Number(ex.essayMax) || 0)) * 100) / 100;
-            const hasScore = Boolean(sc || (es && es.allGraded));
-            const combinedScore = Math.round(((sc ? Number(sc.mcqScore) : 0) + (es && es.allGraded ? Number(es.totalScore) : 0)) * 100) / 100;
+            const hasScore = Boolean(srvBd || sc || (es && es.allGraded));
+            const rawCombined = Math.round(((sc ? Number(sc.mcqScore) : 0) + (es && es.allGraded ? Number(es.totalScore) : 0)) * 100) / 100;
+            const combinedScore = srvBd ? srvBd.combined : (totalMax > 0 ? Math.min(totalMax, rawCombined) : rawCombined);
+            const scaledNote = (srvBd && srvBd.scaled) ? ` <span class="text-muted" style="font-size:0.74rem;">(ปรับสัดส่วนจาก ${srvBd.rawCombined}/${srvBd.rawTotalMax})</span>` : '';
             const lockShort = (st, fallbackClosed) => {
               if (!st || st.state === 'closed') return fallbackClosed;
               if (st.state === 'upcoming') return '⏳ ยังไม่ถึงเวลา';
@@ -3612,7 +3621,7 @@
                   <div class="pt-2 border-top">
                     <div class="small mb-2">
                       ${hasScore
-                        ? `<div class="fw-bold" style="color:var(--ok);">คะแนนสอบจริงดีที่สุด: ${combinedScore} / ${totalMax} คะแนน</div>
+                        ? `<div class="fw-bold" style="color:var(--ok);">คะแนนสอบจริงดีที่สุด: ${combinedScore} / ${totalMax} คะแนน${scaledNote}</div>
                            <div class="text-muted" style="font-size:0.78rem;">${sc ? `ปรนัย ${sc.mcqScore}/${sc.mcqMax}` : ''}${es ? `${sc ? ' • ' : ''}เขียนตอบ ${es.allGraded ? es.totalScore + '/' + es.totalMax : 'รอตรวจ'}` : ''}</div>`
                         : `<span class="text-muted">ยังไม่มีผลคะแนนสอบจริง</span>`}
                     </div>
@@ -3731,15 +3740,18 @@
                   const esCell = !es ? '-' : (es.allGraded
                     ? `<div class="fw-semibold">${es.totalScore}/${es.totalMax}</div><span class="badge ${es.allConfirmed ? 'badge-soft-ok' : 'badge-soft-navy'} mt-1">${es.allConfirmed ? 'ครูยืนยันแล้ว' : '🤖 ตรวจอัตโนมัติ'}</span>`
                     : '<span class="badge badge-soft-warn">รอครูตรวจ</span>');
-                  const hasAny = Boolean(sc || (es && es.allGraded));
-                  const totEarned = Math.round(((sc ? Number(sc.mcqScore) : 0) + (es && es.allGraded ? Number(es.totalScore) : 0)) * 100) / 100;
+                  const srvBd = (b.unitBreakdown || {})[ex.code] || null;
+                  const hasAny = Boolean(srvBd || sc || (es && es.allGraded));
+                  const rawEarned = Math.round(((sc ? Number(sc.mcqScore) : 0) + (es && es.allGraded ? Number(es.totalScore) : 0)) * 100) / 100;
+                  const totEarned = srvBd ? srvBd.combined : (totalMax > 0 ? Math.min(totalMax, rawEarned) : rawEarned);
                   const totPct = totalMax > 0 ? Math.round((totEarned / totalMax) * 1000) / 10 : 0;
+                  const scaledTblNote = (srvBd && srvBd.scaled) ? `<div class="text-muted" style="font-size:0.7rem;">จาก ${srvBd.rawCombined}/${srvBd.rawTotalMax}</div>` : '';
                   return `
                     <tr>
                       <td class="fw-semibold">${esc(ex.name)}</td>
                       <td class="text-center">${sc ? `${sc.mcqScore}/${sc.mcqMax}` : `- / ${ex.maxScore}`}</td>
                       <td class="text-center">${esCell}</td>
-                      <td class="text-center">${hasAny ? `<div class="fw-bold" style="color:var(--navy);">${totEarned}/${totalMax}</div><div class="text-muted" style="font-size:0.74rem;">${totPct}%</div>` : `<span class="text-muted">- / ${totalMax}</span>`}</td>
+                      <td class="text-center">${hasAny ? `<div class="fw-bold" style="color:var(--navy);">${totEarned}/${totalMax}</div><div class="text-muted" style="font-size:0.74rem;">${totPct}%</div>${scaledTblNote}` : `<span class="text-muted">- / ${totalMax}</span>`}</td>
                       <td class="text-muted" style="max-width:340px; white-space:normal;">${fbs ? esc(fbs) : (sc ? esc(sc.status) : 'ยังไม่เข้าสอบ')}</td>
                     </tr>`;
                 }).join('')}
