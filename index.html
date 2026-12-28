@@ -2889,17 +2889,14 @@
         'หน่วย1(' + mx.u1 + ')', 'หน่วย2(' + mx.u2 + ')', 'หน่วย3(' + mx.u3 + ')', 'หน่วย4(' + mx.u4 + ')',
         'กลางภาค(' + mx.mid + ')', 'ปลายภาค(' + mx.fin + ')', 'รวม(' + mx.total + ')',
         'เกรด',
-        'รายชั่วโมง1(' + hMx.h1 + ')', 'รายชั่วโมง2(' + hMx.h2 + ')', 'รายชั่วโมง3(' + hMx.h3 + ')', 'รายชั่วโมง4(' + hMx.h4 + ')',
         'ใบความรู้(เรื่อง)', 'งานที่ส่ง(ชิ้น)', 'เข้าใช้ล่าสุด'
       ];
       const lines = [header.map(escCsv).join(',')];
       rows.forEach(m => {
         const s = m.summary || {};
-        const h = m.hourly || {};
         lines.push([
           m.room, m.number || '', m.studentId, m.studentName,
           cellCsv(s.u1), cellCsv(s.u2), cellCsv(s.u3), cellCsv(s.u4), cellCsv(s.mid), cellCsv(s.fin), cellCsv(s.total), cellCsv(s.grade),
-          cellCsv(h.h1), cellCsv(h.h2), cellCsv(h.h3), cellCsv(h.h4),
           m.readCount || 0, m.workCount || 0, m.lastLogin || ''
         ].map(escCsv).join(','));
       });
@@ -3380,7 +3377,6 @@
                     <span class="badge ${hasScoreVal(uv) ? 'badge-soft-ok' : 'bg-light text-muted border'}" style="font-size:0.72rem;">
                       ${hasScoreVal(uv) ? `🎯 หน่วยที่ ${u.id}: ${esc(uv)} / ${um}` : `🎯 หน่วยที่ ${u.id}: ยังไม่สอบ`}
                     </span>
-                    ${hasScoreVal(hv) ? `<span class="badge badge-soft-warn" style="font-size:0.72rem;">⏱️ รายชั่วโมง: ${esc(hv)} / ${hm}</span>` : ''}
                   </div>
                 </div>
                 <div class="small fw-semibold text-end pt-2 border-top" style="color:var(--navy);">เปิดสื่อและใบงานหน่วยที่ ${u.id} →</div>
@@ -3507,9 +3503,10 @@
 
     function renderExamsTab() {
       const b = app.boot;
-      const f = app.examFilter;
-      const list = (b.exams || []).filter(e => f === 'all' || e.category === f);
-      const catNames = { hourly: '⚡ ข้อสอบรายชั่วโมง', unit: '📘 ข้อสอบรายหน่วย', midterm: '📙 สอบกลางภาค', final: '📕 สอบปลายภาค' };
+      const f = app.examFilter === 'hourly' ? 'all' : app.examFilter;
+      const visibleExams = (b.exams || []).filter(e => e.category !== 'hourly');
+      const list = visibleExams.filter(e => f === 'all' || e.category === f);
+      const catNames = { unit: '📘 ข้อสอบรายหน่วย', midterm: '📙 สอบกลางภาค', final: '📕 สอบปลายภาค' };
 
       return `
         <div class="mb-3">
@@ -3519,8 +3516,7 @@
 
         <div class="pill-strip mb-3">
           ${[
-            { id: 'all', label: 'ทั้งหมด (' + b.exams.length + ')' },
-            { id: 'hourly', label: '⚡ รายชั่วโมง' },
+            { id: 'all', label: 'ทั้งหมด (' + visibleExams.length + ')' },
             { id: 'unit', label: '📘 รายหน่วย' },
             { id: 'midterm', label: '📙 กลางภาค' },
             { id: 'final', label: '📕 ปลายภาค' }
@@ -3654,12 +3650,6 @@
         { label: `หน่วย 3 (${mx.u3})`, val: live.u3, code: 'UNIT3', max: mx.u3 },
         { label: `หน่วย 4 (${mx.u4})`, val: live.u4, code: 'UNIT4', max: mx.u4 }
       ];
-      const hourlyCards = [
-        { label: `ช.1 (${hMx.h1})`, val: live.hourly.h1, code: 'HOURLY1' },
-        { label: `ช.2 (${hMx.h2})`, val: live.hourly.h2, code: 'HOURLY2' },
-        { label: `ช.3 (${hMx.h3})`, val: live.hourly.h3, code: 'HOURLY3' },
-        { label: `ช.4 (${hMx.h4})`, val: live.hourly.h4, code: 'HOURLY4' }
-      ];
       return `
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
           <div>
@@ -3669,7 +3659,7 @@
           <button class="btn btn-sm btn-outline-navy" onclick="refreshBootstrap(false)">↻ รีเฟรชคะแนน</button>
         </div>
 
-        <div class="c-card p-3 mb-3">
+        <div class="c-card p-3 mb-4">
           <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
             <div class="small fw-bold" style="color:var(--navy);">📌 สรุปคะแนนรายหน่วยและคะแนนรวม (เต็ม ${mx.total} คะแนน)</div>
             <div class="small text-muted">${live.hasAnyCore ? `ความคืบหน้า ${totalPct}%` : 'ยังไม่มีคะแนนสอบจริงชุดหลัก'}</div>
@@ -3704,35 +3694,15 @@
           <div class="tc-progress-track mt-3" style="height:8px;"><div class="tc-progress-fill" style="width:${totalPct}%;"></div></div>
         </div>
 
-        <div class="c-card p-3 mb-4" style="background:linear-gradient(95deg,rgba(254,249,195,0.42),rgba(209,250,229,0.32));">
-          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-            <div class="small fw-bold" style="color:var(--navy);">⏱️ คะแนนข้อสอบรายชั่วโมง (ช.1–ช.4)</div>
-            <div class="small text-muted">ใช้ฝึกทบทวนประจำหน่วย (ไม่นับรวมในคะแนนเต็ม ${mx.total})</div>
-          </div>
-          <div class="row g-2 text-center">
-            ${hourlyCards.map(hc => {
-              const det = (live.hourly.details || {})[hc.code];
-              const subTxt = det ? `ป:${det.mcq}${det.essayMax > 0 ? ` + ข:${det.essay}` : ''}` : 'ยังไม่สอบ';
-              return `<div class="col-6 col-md-3">
-                <div class="p-2 rounded-3 border bg-white bg-opacity-75">
-                  <div class="small text-muted" style="font-size:0.75rem;">${hc.label}</div>
-                  <div class="fw-bold fs-5" style="color:${hasScoreVal(hc.val) ? 'var(--navy)' : 'var(--muted)'};">${esc(fmtScoreVal(hc.val))}</div>
-                  <div class="text-muted" style="font-size:0.67rem;">${esc(subTxt)}</div>
-                </div>
-              </div>`;
-            }).join('')}
-          </div>
-        </div>
-
         <div class="c-card mb-4 overflow-hidden">
-          <div class="c-card-header">ผลการสอบรายชั่วโมง รายหน่วย กลางภาค และปลายภาค (รวมปรนัย + เขียนตอบ)</div>
+          <div class="c-card-header">ผลการสอบรายหน่วย กลางภาค และปลายภาค (รวมปรนัย + เขียนตอบ)</div>
           <div class="table-responsive">
             <table class="table table-hover align-middle mb-0 small">
               <thead class="table-light">
                 <tr><th>ชุดข้อสอบ</th><th class="text-center">ปรนัย</th><th class="text-center">เขียนตอบ</th><th class="text-center">รวม (เต็ม)</th><th>ข้อเสนอแนะครู / สถานะ</th></tr>
               </thead>
               <tbody>
-                ${b.exams.map(ex => {
+                ${b.exams.filter(ex => ex.category !== 'hourly').map(ex => {
                   const sc = (b.examScores || {})[ex.code];
                   const es = (b.essayResults || {})[ex.code];
                   const totalMax = ex.totalMax !== undefined ? ex.totalMax : Math.round(((Number(ex.maxScore) || 0) + (Number(ex.essayMax) || 0)) * 100) / 100;
@@ -3911,7 +3881,6 @@
                     <th>ห้อง</th>
                     <th>การเข้าใช้งานระบบ</th>
                     <th class="text-center">มีคะแนน<br>หน่วย</th>
-                    <th class="text-center">สอบราย<br>ชั่วโมง</th>
                     <th class="text-center">น.1<br>(${mx.u1})</th>
                     <th class="text-center">น.2<br>(${mx.u2})</th>
                     <th class="text-center">น.3<br>(${mx.u3})</th>
@@ -3937,7 +3906,6 @@
                         <div class="tc-progress-track"><div class="tc-progress-fill" style="width:${pct}%;"></div></div>
                       </td>
                       <td class="text-center">${rs.gradedSummaries > 0 ? `<span class="badge badge-soft-ok">${rs.gradedSummaries} คน</span>` : '<span class="text-muted">0</span>'}</td>
-                      <td class="text-center">${(rs.hourlyParticipants || 0) > 0 ? `<span class="badge badge-soft-warn">${rs.hourlyParticipants} คน</span>` : '<span class="text-muted">0</span>'}</td>
                       <td class="text-center">${fmtRoomAvg(rs.avgU1, uc.u1)}</td>
                       <td class="text-center">${fmtRoomAvg(rs.avgU2, uc.u2)}</td>
                       <td class="text-center">${fmtRoomAvg(rs.avgU3, uc.u3)}</td>
@@ -3946,7 +3914,7 @@
                       <td class="text-center">${fmtRoomAvg(rs.avgFin, uc.fin)}</td>
                       <td class="text-center"><span class="fw-bold" style="color:var(--ok);">${rs.gradedSummaries > 0 ? esc(fmtScoreVal(rs.avgTotal)) : '-'}</span></td>
                       <td class="text-center">${rs.switchAlerts > 0 ? `<span class="badge badge-soft-danger">🛡️ ${rs.switchAlerts}</span>` : `<span class="badge badge-soft-ok">0</span>`}</td>
-                      <td class="text-end"><button class="btn btn-sm btn-outline-navy py-0 px-2" onclick="app.teacherSubTab='gradebook'; app.memberRoomFilter='${esc(rs.room)}'; app.tcGradeView='${rs.gradedSummaries === 0 && (rs.hourlyParticipants || 0) > 0 ? 'hourly' : 'core'}'; render();">ดูห้องนี้</button></td>
+                      <td class="text-end"><button class="btn btn-sm btn-outline-navy py-0 px-2" onclick="app.teacherSubTab='gradebook'; app.memberRoomFilter='${esc(rs.room)}'; app.tcGradeView='core'; render();">ดูห้องนี้</button></td>
                     </tr>`;
                   }).join('')}
                 </tbody>
@@ -4226,15 +4194,17 @@
       // ---------------------------------------------------------------------
       else if (app.teacherSubTab === 'assessments') {
         const isSetsView = app.tcExamView === 'sets';
-        const catNames = { hourly: '⚡ รายชั่วโมง', unit: '📘 รายหน่วย', midterm: '📙 กลางภาค', final: '📕 ปลายภาค' };
+        const catNames = { unit: '📘 รายหน่วย', midterm: '📙 กลางภาค', final: '📕 ปลายภาค' };
 
         if (isSetsView) {
-          const filteredExams = allExams.filter(ex => app.tcExamCatFilter === 'all' || ex.category === app.tcExamCatFilter);
+          const visibleExams = allExams.filter(ex => ex.category !== 'hourly');
+          const curCat = app.tcExamCatFilter === 'hourly' ? 'all' : app.tcExamCatFilter;
+          const filteredExams = visibleExams.filter(ex => curCat === 'all' || ex.category === curCat);
           workspaceHtml = `
             <div class="tc-toolbar mb-3">
               <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
                 <div class="d-flex flex-wrap gap-1">
-                  <button class="filter-pill active" onclick="app.tcExamView='sets'; render();">⚙️ ตั้งค่าชุดแบบทดสอบ (${allExams.length})</button>
+                  <button class="filter-pill active" onclick="app.tcExamView='sets'; render();">⚙️ ตั้งค่าชุดแบบทดสอบ (${visibleExams.length})</button>
                   <button class="filter-pill" onclick="app.tcExamView='questions'; render();">🗂️ คลังข้อสอบ (ปรนัย ${allMcqs.length} • เขียนตอบ ${allEssayBank.length})</button>
                 </div>
                 <button class="btn btn-sm btn-navy" onclick="openTeacherModal('EXAM_CONFIG', null)">➕ สร้างชุดแบบทดสอบใหม่</button>
@@ -4243,11 +4213,10 @@
                 <div class="d-flex flex-wrap gap-1">
                   ${[
                     { id: 'all', label: 'ทั้งหมด' },
-                    { id: 'hourly', label: '⚡ รายชั่วโมง' },
                     { id: 'unit', label: '📘 รายหน่วย' },
                     { id: 'midterm', label: '📙 กลางภาค' },
                     { id: 'final', label: '📕 ปลายภาค' }
-                  ].map(c => `<button class="btn btn-sm ${app.tcExamCatFilter === c.id ? 'btn-navy' : 'btn-outline-navy'}" style="min-height:30px; font-size:0.78rem;" onclick="app.tcExamCatFilter='${c.id}'; render();">${c.label}</button>`).join('')}
+                  ].map(c => `<button class="btn btn-sm ${curCat === c.id ? 'btn-navy' : 'btn-outline-navy'}" style="min-height:30px; font-size:0.78rem;" onclick="app.tcExamCatFilter='${c.id}'; render();">${c.label}</button>`).join('')}
                 </div>
                 <div class="d-flex flex-wrap gap-1">
                   <button class="btn btn-sm btn-outline-success" style="font-size:0.76rem;" ${app.tcBusy ? 'disabled' : ''} onclick="bulkToggleExams('open_all')">✓ เปิดทุกโหมด</button>
@@ -4560,9 +4529,7 @@
           <div class="tc-toolbar mb-3">
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
               <div class="d-flex flex-wrap gap-1">
-                <button class="filter-pill ${gView === 'core' ? 'active' : ''}" onclick="app.tcGradeView='core'; render();">📊 รายหน่วย 100 (${scoredCoreCount} คน)</button>
-                <button class="filter-pill ${gView === 'hourly' ? 'active' : ''}" onclick="app.tcGradeView='hourly'; render();">⏱️ รายชั่วโมง ช.1–4 (${scoredHourlyCount} คน)</button>
-                <button class="filter-pill ${gView === 'all' ? 'active' : ''}" onclick="app.tcGradeView='all'; render();">📋 ครบทุกชุด</button>
+                <button class="filter-pill active" onclick="app.tcGradeView='core'; render();">📊 คะแนนรายหน่วย 100 (${scoredCoreCount} คน)</button>
               </div>
               <div class="d-flex flex-wrap gap-1">
                 ${[
@@ -4591,7 +4558,6 @@
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
               <div class="small text-muted">
                 แสดง <strong>${filteredMembers.length}</strong> รายชื่อ • รวมชุดหลักปรนัย ${mx.mcqSum} + เขียนตอบ ${mx.essSum} = <strong>${mx.total} คะแนน</strong>
-                ${showHourlyCols ? ' • <span class="text-muted">ช.1–4 ใช้ฝึกทบทวน ไม่นับรวมใน 100 คะแนน</span>' : ''}
               </div>
               <div class="d-flex flex-wrap gap-1">
                 <button class="btn btn-sm btn-navy" onclick="openTeacherModal('MEMBER', null)">➕ เพิ่มสมาชิก</button>
@@ -4607,14 +4573,13 @@
                 <thead class="table-light sticky-top">
                   <tr>
                     <th>ห้อง</th><th>เลขที่</th><th>รหัส</th><th>ชื่อ-นามสกุล</th>
-                    ${showCoreCols ? coreColsMeta.map(c => `<th class="text-center">${c.label}<br>(${c.max})</th>`).join('') + `<th class="text-center">รวม<br>(${mx.total})</th><th class="text-center">เกรด</th>` : ''}
-                    ${showHourlyCols ? hourlyColsMeta.map(c => `<th class="text-center" style="background:rgba(254,249,195,0.45);">${c.label}<br>(${c.max})</th>`).join('') : ''}
+                    ${coreColsMeta.map(c => `<th class="text-center">${c.label}<br>(${c.max})</th>`).join('') + `<th class="text-center">รวม<br>(${mx.total})</th><th class="text-center">เกรด</th>`}
                     <th class="text-center">อ่าน/ส่งงาน</th><th>เข้าใช้ล่าสุด</th><th class="text-end">จัดการ</th>
                   </tr>
                 </thead>
                 <tbody>
                   ${filteredMembers.length === 0
-                    ? `<tr><td colspan="20" class="text-center text-muted py-4">ไม่พบรายชื่อนักเรียนที่ตรงกับตัวกรอง</td></tr>`
+                    ? `<tr><td colspan="16" class="text-center text-muted py-4">ไม่พบรายชื่อนักเรียนที่ตรงกับตัวกรอง</td></tr>`
                     : filteredMembers.map(m => {
                       const sm = m.summary || {};
                       const isT = m.role === 'TEACHER';
@@ -4624,10 +4589,9 @@
                         <td>${m.number || '-'}</td>
                         <td class="font-monospace">${esc(m.studentId)}</td>
                         <td class="fw-semibold">${esc(m.studentName)}${isT ? ' <span class="badge badge-soft-ok">ครู</span>' : ''}</td>
-                        ${showCoreCols ? coreColsMeta.map(c => renderUnitCell(m, c)).join('') + `
+                        ${coreColsMeta.map(c => renderUnitCell(m, c)).join('') + `
                           <td class="text-center fw-bold" style="color:var(--navy);">${esc(fmtScoreVal(sm.total))}</td>
-                          <td class="text-center fw-bold" style="color:var(--ok);">${esc(fmtScoreVal(sm.grade))}</td>` : ''}
-                        ${showHourlyCols ? hourlyColsMeta.map(c => renderHourlyCell(m, c)).join('') : ''}
+                          <td class="text-center fw-bold" style="color:var(--ok);">${esc(fmtScoreVal(sm.grade))}</td>`}
                         <td class="text-center text-muted">${m.readCount || 0} / ${m.workCount || 0}</td>
                         <td class="text-muted" style="font-size:0.76rem;">${esc(m.lastLogin || '-')}</td>
                         <td class="text-end text-nowrap">
@@ -4641,8 +4605,7 @@
                 <tfoot class="table-light fw-semibold">
                   <tr>
                     <td colspan="4" class="text-end">ค่าเฉลี่ยกลุ่มที่กรอง (${filteredStudents.length} คน)</td>
-                    ${showCoreCols ? coreColsMeta.map(c => `<td class="text-center">${avgCell(m => m.summary && m.summary[c.key])}</td>`).join('') + `<td class="text-center" style="color:var(--navy);">${avgCell(m => m.summary && m.summary.total)}</td><td class="text-center">-</td>` : ''}
-                    ${showHourlyCols ? hourlyColsMeta.map(c => `<td class="text-center" style="background:rgba(254,249,195,0.4);">${avgCell(m => m.hourly && m.hourly[c.key])}</td>`).join('') : ''}
+                    ${coreColsMeta.map(c => `<td class="text-center">${avgCell(m => m.summary && m.summary[c.key])}</td>`).join('') + `<td class="text-center" style="color:var(--navy);">${avgCell(m => m.summary && m.summary.total)}</td><td class="text-center">-</td>`}
                     <td colspan="3" class="text-muted small">ป=ปรนัย • ข=เขียนตอบ • *=รอยืนยัน</td>
                   </tr>
                 </tfoot>` : ''}
@@ -4990,7 +4953,7 @@
       const wsMetaMap = {
         grading: { title: '✅ ตรวจงาน & ข้อเขียน', sub: 'ตรวจให้คะแนนข้อสอบอัตนัย ใบงาน และใบกิจกรรมรายคาบ พร้อมระบบยืนยันผลแบบกลุ่ม' },
         curriculum: { title: '📚 จัดการบทเรียน & ใบงาน', sub: 'เพิ่ม แก้ไข เปิด-ปิดเผยแพร่ ใบความรู้ ใบงาน ใบกิจกรรม และคำอธิบายหน่วยการเรียนรู้' },
-        assessments: { title: '🎯 แบบทดสอบ & คลังข้อสอบ', sub: 'ตั้งค่าชุดข้อสอบรายชั่วโมง/หน่วย/กลางภาค/ปลายภาค และจัดการคลังข้อสอบปรนัย-เขียนตอบ' },
+        assessments: { title: '🎯 แบบทดสอบ & คลังข้อสอบ', sub: 'ตั้งค่าชุดข้อสอบรายหน่วย/กลางภาค/ปลายภาค และจัดการคลังข้อสอบปรนัย-เขียนตอบ' },
         gradebook: { title: '📈 สมุดพกคะแนน 100 & ทะเบียนนักเรียน', sub: 'ติดตามคะแนนรวม 100 รายบุคคล (ปรนัย 65 + เขียนตอบ 35) จัดการรายชื่อ และส่งออก CSV' },
         courses: { title: '🏫 จัดการรายวิชา ปีการศึกษา และภาคเรียน', sub: 'เพิ่มรายวิชาใหม่ สำเนาหลักสูตรขึ้นภาคเรียน/ปีการศึกษาใหม่ สลับวิชาที่กำลังจัดการ และเก็บประวัติรายวิชาเดิม' },
         settings: { title: '🛠️ ตั้งค่าระบบ & บัญชีครูผู้สอน', sub: 'ตั้งค่าอีเมลแจ้งเตือนอัตโนมัติ เปลี่ยนรหัสผ่านโหมดครู ซ่อมแซม Google Sheets และจัดการเซสชันอุปกรณ์' }
@@ -5154,8 +5117,7 @@
             <div class="row g-2 mb-2">
               <div class="col-sm-4"><label class="form-label small fw-semibold mb-1">รหัสชุดสอบ *</label><input id="tcExCode" class="form-control form-control-sm font-monospace" value="${esc(d.code || '')}" ${m.isNew ? 'required' : 'readonly'} placeholder="เช่น QUIZ2_2"></div>
               <div class="col-6 col-sm-4"><label class="form-label small fw-semibold mb-1">หมวดหมู่</label><select id="tcExCat" class="form-select form-select-sm" ${d.isCore ? 'disabled' : ''}>
-                <option value="hourly" ${(d.category||'hourly')==='hourly'?'selected':''}>⚡ รายชั่วโมง</option>
-                <option value="unit" ${d.category==='unit'?'selected':''}>📘 รายหน่วย</option>
+                <option value="unit" ${(d.category||'unit')==='unit'?'selected':''}>📘 รายหน่วย</option>
                 <option value="midterm" ${d.category==='midterm'?'selected':''}>📙 กลางภาค</option>
                 <option value="final" ${d.category==='final'?'selected':''}>📕 ปลายภาค</option>
               </select></div>
