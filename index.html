@@ -1548,14 +1548,10 @@
           app.initialViewport = { w: w, h: h, outerW: outerW, dpr: dpr };
           return;
         }
-        const isStudent = !app.session || app.session.role !== 'TEACHER';
         const isTouchCoarse = Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
         const sameDpr = Math.abs(dpr - (app.initialViewport.dpr || dpr)) < 0.05;
         const sameOuterW = outerW > 0 && app.initialViewport.outerW > 0 && Math.abs(outerW - app.initialViewport.outerW) <= 40;
-        const sidePanelOpened = !isTouchCoarse && sameDpr && (
-          (sameOuterW && w <= app.initialViewport.w - 200) ||
-          isSidePanelNarrow_()
-        );
+        const sidePanelOpened = isSidePanelNarrow_();
         const isTyping = document.activeElement && document.activeElement.tagName === 'TEXTAREA';
         const shrunkW = sidePanelOpened || (!isTouchCoarse && sameDpr && w < app.initialViewport.w * 0.80);
         const shrunkH = !isTouchCoarse && !isTyping && sameDpr && h < app.initialViewport.h * 0.72;
@@ -1565,7 +1561,7 @@
             app.lastResizeTs = now;
             triggerStealthSwitch();
           }
-          if (isStudent && sidePanelOpened && !app.sidePanelLocked) {
+          if (sidePanelOpened && !app.sidePanelLocked) {
             app.sidePanelLocked = true;
             app.sidePanelReason = 'ตรวจพบการเปิดแถบด้านข้าง (เช่น Gemini / Sidebar) ระหว่างสอบ';
             render();
@@ -1597,20 +1593,46 @@
     }
 
     function isSidePanelNarrow_() {
-      if (app.session && app.session.role === 'TEACHER') return false;
       const isTouchCoarse = Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
       if (isTouchCoarse) return false;
       const w = window.innerWidth || 0;
       const outerW = window.outerWidth || 0;
       const dpr = window.devicePixelRatio || 1;
-      const isIntDpr = Math.abs(dpr - Math.round(dpr)) < 0.04;
-      if (outerW >= 760 && w > 0 && isIntDpr && (outerW - w) >= 260) return true;
+      if (outerW >= 760 && w > 0 && (outerW - w) >= 250) return true;
       if (app.examActive && app.initialViewport && app.initialViewport.w > 0) {
         const sameDpr = Math.abs(dpr - (app.initialViewport.dpr || dpr)) < 0.05;
         const sameOuterW = outerW > 0 && app.initialViewport.outerW > 0 && Math.abs(outerW - app.initialViewport.outerW) <= 40;
         if (sameDpr && sameOuterW && w <= app.initialViewport.w - 200) return true;
       }
       return false;
+    }
+
+    function syncSidePanelLockState_() {
+      if (!app.examActive || app.suppressAntiCheat) return false;
+      const narrow = isSidePanelNarrow_();
+      if (narrow) {
+        if (!app.sidePanelLocked) {
+          app.sidePanelLocked = true;
+          app.sidePanelReason = 'ตรวจพบการเปิดแถบด้านข้าง (เช่น Gemini / Sidebar) ระหว่างสอบ';
+          triggerStealthSwitch();
+          render();
+        }
+        return true;
+      }
+      if (app.sidePanelLocked) {
+        app.sidePanelLocked = false;
+        app.sidePanelReason = '';
+        stealthReshuffleAll();
+        render();
+      }
+      return false;
+    }
+
+    function selectExamMcqChoice(qNo, key) {
+      if (syncSidePanelLockState_()) return;
+      if (!app.examSession) return;
+      app.examSession.answers[String(qNo)] = key;
+      render();
     }
 
     function requestStartExam(examCode, mode) {
@@ -1679,6 +1701,7 @@
           if (timerInterval) clearInterval(timerInterval);
           timerInterval = setInterval(function() {
             if (!app.examSession) { clearInterval(timerInterval); return; }
+            syncSidePanelLockState_();
             app.examSession.remainingSec--;
             const el = document.getElementById('liveTimerText');
             if (el) {
@@ -3254,7 +3277,7 @@
                       const picked = es.answers[String(curQ.qNo)] === ch.key;
                       return `
                         <button type="button" class="choice-btn ${picked ? 'selected' : ''}"
-                          onclick="app.examSession.answers['${curQ.qNo}']='${ch.key}'; render();">
+                          onclick="selectExamMcqChoice('${curQ.qNo}','${ch.key}');">
                           <span class="fw-bold me-2" style="color:var(--navy);">${DISPLAY_LABELS[idx] || ch.key}.</span>${esc(ch.text)}
                         </button>`;
                     }).join('')}
