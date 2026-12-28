@@ -843,6 +843,8 @@
       revokeModal: null,
       examAccessModal: null,
       examNotifyPopup: null,
+      remedialPopup: null,
+      remedialPopupDismissed: false,
       mailTestBusy: false,
       // Exam state
       examSession: null,
@@ -1074,6 +1076,7 @@
                 app.viewMode = isT ? 'teacher' : 'student';
                 app.activeTab = isT ? 'teacher' : 'home';
                 if (isT) fetchTeacherData();
+                else syncRemedialPopupFromBoot(res.bootstrap, true);
               } else {
                 try { localStorage.removeItem(SESSION_STORE_KEY); } catch (e) {}
               }
@@ -1239,6 +1242,7 @@
       app.activeTab = isT ? 'teacher' : 'home';
       try { localStorage.setItem(SESSION_STORE_KEY, res.session.token); } catch (e) {}
       if (isT) fetchTeacherData();
+      else syncRemedialPopupFromBoot(res.bootstrap, true);
       showToast('ยินดีต้อนรับ ' + res.session.studentName);
     }
 
@@ -1249,6 +1253,8 @@
       app.examActive = false;
       app.session = null;
       app.boot = null;
+      app.remedialPopup = null;
+      app.remedialPopupDismissed = false;
       app.teacherData = null;
       app.teacherLoaded = false;
       app.coursePickerOpen = false;
@@ -1313,6 +1319,7 @@
             }
             const cm = getCurrentCourseMeta();
             if (res.session.role === 'TEACHER') fetchTeacherData();
+            else syncRemedialPopupFromBoot(res.bootstrap, true);
             showToast('สลับไปยัง ' + cm.courseCode + ' (' + cm.semesterLabelShort + ') แล้ว');
             render();
           } else {
@@ -1332,6 +1339,20 @@
           showToast('สลับรายวิชาไม่สำเร็จ: ' + err.message, 'danger');
           render();
         });
+    }
+
+    function syncRemedialPopupFromBoot(boot, forceShow) {
+      if (!app.session || app.session.role === 'TEACHER') {
+        app.remedialPopup = null;
+        return;
+      }
+      const alerts = (boot && Array.isArray(boot.remedialAlerts)) ? boot.remedialAlerts : [];
+      if (forceShow) app.remedialPopupDismissed = false;
+      if (alerts.length > 0 && !app.remedialPopupDismissed) {
+        app.remedialPopup = alerts;
+      } else {
+        app.remedialPopup = null;
+      }
     }
 
     function switchToTeacherMode(subTab) {
@@ -1375,6 +1396,7 @@
           if (res && res.ok) {
             app.session = res.session;
             app.boot = res.bootstrap;
+            syncRemedialPopupFromBoot(res.bootstrap, false);
             if (!silent) showToast('อัปเดตข้อมูลล่าสุดแล้ว');
             render();
           }
@@ -3236,7 +3258,7 @@
           <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2" style="max-width:1000px;">
             <div class="min-w-0">
               <div class="d-flex align-items-center gap-2 flex-wrap">
-                <span class="badge ${isTrial ? 'bg-warning text-dark' : 'bg-light text-dark'}">${isTrial ? '🧪 ทดลองสอบ (ครั้งที่ ' + (ex.attemptNo || 1) + '/' + (ex.maxAttempts || 2) + ')' : '🎯 สอบจริง (ครั้งที่ ' + (ex.attemptNo || 1) + '/' + (ex.maxAttempts || 2) + ')'}</span>
+                <span class="badge ${isTrial ? 'bg-warning text-dark' : (ex.isRemedial ? 'bg-info text-dark' : 'bg-light text-dark')}">${isTrial ? '🧪 ทดลองสอบ (ครั้งที่ ' + (ex.attemptNo || 1) + '/' + (ex.maxAttempts || 2) + ')' : (ex.isRemedial ? '🔄 สอบแก้ตัว ครั้งที่ ' + (ex.remedialAttemptNo || 1) + ' (ผ่านปรับ 60%)' : '🎯 สอบจริง (ครั้งที่ ' + (ex.attemptNo || 1) + '/' + (ex.maxAttempts || 2) + ')')}</span>
                 <span class="fw-bold small text-truncate">${esc(ex.name)}</span>
               </div>
               <div class="small opacity-75" style="font-size:0.78rem;">${esc(app.session.studentName)} (${esc(app.session.room)} เลขที่ ${app.session.number})</div>
@@ -3348,19 +3370,21 @@
       return `
         <div class="container py-5 px-3" style="max-width:680px;">
           <div class="c-card p-4 p-sm-5 text-center">
-            <div class="fs-1 mb-2">${isTrial ? '🧪' : '✅'}</div>
+            <div class="fs-1 mb-2">${isTrial ? '🧪' : (r.isRemedial ? '🔄' : '✅')}</div>
             <div class="mb-2">
               <span class="exam-mode-pill ${isTrial ? 'trial' : 'real'} px-3 py-1">
-                ${isTrial ? `🧪 โหมดทดลองสอบ (ครั้งที่ ${attNo}/${attMax} • ไม่นับเข้าเกรด)` : `🎯 สอบจริง (ครั้งที่ ${attNo}/${attMax} • ยึดคะแนนสูงสุด)`}
+                ${isTrial ? `🧪 โหมดทดลองสอบ (ครั้งที่ ${attNo}/${attMax} • ไม่นับเข้าเกรด)` : (r.isRemedial ? `🔄 สอบแก้ตัว ครั้งที่ ${r.remedialAttemptNo || 1} (ผ่านปรับเป็น 60%)` : `🎯 สอบจริง (ครั้งที่ ${attNo}/${attMax} • ยึดคะแนนสูงสุด)`)}
               </span>
             </div>
-            <h4 class="fw-bold mb-1" style="color:${isTrial ? '#92400e' : 'var(--ok)'};">${isTrial ? 'เสร็จสิ้นการทดลองสอบ' : 'ส่งข้อสอบเรียบร้อยแล้ว'}</h4>
+            <h4 class="fw-bold mb-1" style="color:${isTrial ? '#92400e' : (r.passed60 === false ? '#b45309' : 'var(--ok)')};">${isTrial ? 'เสร็จสิ้นการทดลองสอบ' : 'ส่งข้อสอบเรียบร้อยแล้ว'}</h4>
             <p class="small text-muted mb-4">${esc(app.examResult.examName)}<br>${esc(app.session.studentName)} (${esc(app.session.room)} เลขที่ ${app.session.number})</p>
             <div class="p-4 rounded-3 border mb-4" style="background:rgba(255,255,255,0.62);">
               ${r.showScore ? `
                 <div class="small text-muted">${hasEssayView ? 'คะแนนรวมทั้งชุด (ปรนัย + เขียนตอบเบื้องต้น)' : 'คะแนนส่วนปรนัย (ตรวจอัตโนมัติ)'}</div>
                 <div class="display-5 fw-bold my-1" style="color:var(--navy);">${totEarned} / ${totMax}</div>
                 <div class="small fw-semibold mb-2">คิดเป็นร้อยละ ${totPct}%${hasEssayView ? '' : ` (ตอบถูก ${r.correctCount} จาก ${r.totalQuestions} ข้อ)`}</div>
+                ${r.cappedTo60 ? `<div class="alert alert-success py-2 px-3 small mb-2">✓ สอบแก้ตัวผ่านเกณฑ์! คะแนนจริง ${r.rawCombinedEarned}/${totMax} (${r.rawCombinedPercent}%) ระบบปรับเป็น <strong>60% (${totEarned}/${totMax} คะแนน)</strong> อัตโนมัติ</div>` : ''}
+                ${(!isTrial && r.passed60 === false) ? `<div class="alert alert-warning py-2 px-3 small mb-2">⚠️ คะแนนยังไม่ถึงเกณฑ์ 60% (${r.cap60 || Math.round(totMax * 60) / 100}/${totMax}) กรุณาเข้าสอบ${r.realUsed >= attMax ? `แก้ตัวครั้งที่ ${(r.realUsed - attMax) + 1} (เข้าสอบได้ในอีก 60 นาที)` : 'อีกครั้ง'}</div>` : ''}
                 <span class="badge ${totPct >= 60 ? 'badge-soft-ok' : 'badge-soft-warn'} px-3 py-2">${esc(isTrial ? ('ทดลองสอบ • ' + totStatus) : totStatus)}</span>
                 ${hasEssayView ? `
                   <div class="row g-2 mt-3 small">
@@ -3661,9 +3685,11 @@
             const trialAllowed = Boolean(trialState.allowed);
             const realAllowed = Boolean(realState.allowed);
             const trialCd = (!isT && att.trialUsed > 0 && att.trialUsed < trialMax) ? getLiveCooldownState(att.trialCooldown) : { active: false, remainingSec: 0 };
-            const realCd = (!isT && att.realUsed > 0 && att.realUsed < realMax) ? getLiveCooldownState(att.realCooldown) : { active: false, remainingSec: 0 };
+            const isRemedial = Boolean(!isT && att.remedialMode);
+            const remedialNo = att.remedialAttemptNo || ((att.realUsed >= realMax) ? ((att.realUsed - realMax) + 1) : 0);
+            const realCd = (!isT && att.realUsed > 0 && (att.realUsed < realMax || isRemedial)) ? getLiveCooldownState(att.realCooldown) : { active: false, remainingSec: 0 };
             const canTrial = (trialAllowed || isT) && (isT || (att.trialUsed < trialMax && !trialCd.active));
-            const canReal = (realAllowed || isT) && (isT || (att.realUsed < realMax && !realCd.active));
+            const canReal = (realAllowed || isT) && (isT || ((att.realUsed < realMax || isRemedial) && !realCd.active));
             const statusLabel = (trialAllowed && realAllowed)
               ? 'เปิดทดลอง + สอบจริง'
               : (trialAllowed ? 'เปิดเฉพาะทดลองสอบ' : (realAllowed ? 'เปิดเฉพาะสอบจริง' : ((trialState.state === 'upcoming' || realState.state === 'upcoming') ? 'รอถึงเวลาเปิดสอบ' : ((trialState.state === 'expired' || realState.state === 'expired') ? 'หมดเวลาสอบแล้ว' : ((trialState.state === 'room_blocked' || realState.state === 'room_blocked') ? 'ยังไม่เปิดห้องนี้' : 'ปิดสอบ')))));
@@ -3699,18 +3725,20 @@
                       ? `⏳ รอ ${formatCooldownCountdown(trialCd.remainingSec)}`
                       : `🧪 ทดลองสอบ (${Math.max(0, trialMax - att.trialUsed)}/${trialMax})`));
             const realBtnText = !isT && !realAllowed
-              ? lockShort(realState, '🔒 ปิดสอบจริง')
-              : (!isT && att.realUsed >= realMax
-                  ? `✓ สอบจริงครบ ${realMax}/${realMax}`
+              ? lockShort(realState, isRemedial ? '🔒 ปิดสอบแก้ตัว' : '🔒 ปิดสอบจริง')
+              : (!isT && att.realUsed >= realMax && !isRemedial
+                  ? ((srvBd && srvBd.remedialApplied) ? '✓ แก้ตัวผ่าน 60% แล้ว' : `✓ สอบจริงครบ ${realMax}/${realMax}`)
                   : (realCd.active
-                      ? `⏳ รอ ${formatCooldownCountdown(realCd.remainingSec)}`
-                      : `🎯 สอบจริง (${Math.max(0, realMax - att.realUsed)}/${realMax}) →`));
+                      ? `⏳ ${isRemedial ? 'แก้ตัวใน ' : 'รอ '}${formatCooldownCountdown(realCd.remainingSec)}`
+                      : (isRemedial
+                          ? `🔄 สอบแก้ตัว ครั้งที่ ${remedialNo} →`
+                          : `🎯 สอบจริง (${Math.max(0, realMax - att.realUsed)}/${realMax}) →`)));
             const winHtml = [fmtWin(trialState, 'ทดลอง'), fmtWin(realState, 'สอบจริง')].filter(Boolean).join('');
             const lockReasons = !isT ? [
               !trialAllowed && trialState.reason && trialState.state !== 'closed' ? `🧪 ${esc(trialState.reason)}` : '',
               !realAllowed && realState.reason && realState.state !== 'closed' ? `🎯 ${esc(realState.reason)}` : '',
               trialAllowed && trialCd.active ? `🧪 ${esc(trialCd.reason)}` : '',
-              realAllowed && realCd.active ? `🎯 ${esc(realCd.reason)}` : ''
+              realAllowed && realCd.active ? `${isRemedial ? '🔄' : '🎯'} ${esc(realCd.reason)}` : ''
             ].filter(Boolean) : [];
             return `
               <div class="col-md-6">
@@ -3731,8 +3759,8 @@
                       <span class="exam-mode-pill" style="color:${att.trialUsed >= trialMax ? 'var(--muted)' : 'var(--navy-dark)'};">
                         🧪 ทดลองสอบ: ${att.trialUsed}/${trialMax}${att.trialScore !== null ? ` (ดีสุด ${att.trialScore}/${att.trialMax || ex.maxScore})` : ''}
                       </span>
-                      <span class="exam-mode-pill" style="color:${att.realUsed >= realMax ? 'var(--ok)' : 'var(--navy-dark)'};">
-                        🎯 สอบจริง: ${att.realUsed}/${realMax}
+                      <span class="exam-mode-pill" style="color:${isRemedial ? '#b45309' : (att.realUsed >= realMax ? 'var(--ok)' : 'var(--navy-dark)')};">
+                        ${isRemedial ? `🔄 สอบแก้ตัว ครั้งที่ ${remedialNo} (ผ่านปรับ 60%)` : `🎯 สอบจริง: ${Math.min(att.realUsed, realMax)}/${realMax}`}
                       </span>
                     </div>
                     ${lockReasons.length ? `<div class="small text-danger mb-2" style="font-size:0.75rem;">${lockReasons.join(' • ')}</div>` : ''}
@@ -5943,6 +5971,51 @@
                     <button type="button" class="btn btn-outline-secondary btn-sm flex-fill" ${app.tcBusy ? 'disabled' : ''} onclick="app.examNotifyPopup=null; render();">← กลับไปแก้ไข</button>
                     <button type="button" class="btn btn-outline-navy btn-sm flex-fill" ${app.tcBusy ? 'disabled' : ''} onclick="confirmSaveExamAccess(false)">บันทึกโดยไม่ส่งอีเมล</button>
                   </div>
+                </div>
+              </div>
+            </div>
+          </div>`;
+      }
+
+      if (app.remedialPopup && app.remedialPopup.length > 0 && !app.examSession && !app.examResult && app.viewMode === 'student') {
+        const items = app.remedialPopup;
+        html += `
+          <div class="c-modal-backdrop" style="z-index:1092;">
+            <div class="c-modal-box" style="max-width:580px;border:2px solid #f59e0b;">
+              <div class="c-card-header" style="background:linear-gradient(135deg,rgba(254,243,199,0.95),rgba(254,226,226,0.85));color:#92400e;">
+                <span>⚠️ แจ้งเตือน: มีชุดข้อสอบที่คะแนนยังไม่ถึงเกณฑ์ 60% (ต้องเข้าสอบแก้ตัว)</span>
+              </div>
+              <div class="p-4">
+                <div class="small text-muted mb-3">
+                  นักเรียนที่สอบได้คะแนนต่ำกว่า <strong>60%</strong> ต้องเข้าสอบให้ผ่านเกณฑ์ หากสอบจริงครบ <strong>2 ครั้ง</strong> แล้วยังไม่ผ่าน ระบบจะเปลี่ยนเป็น <strong>🔄 สอบแก้ตัว (ครั้งที่ 1, 2, 3...)</strong> เว้นระยะครั้งละ <strong>60 นาที</strong> และเมื่อสอบผ่าน คะแนนจะปรับเป็น <strong>60%</strong> อัตโนมัติ
+                </div>
+                <div class="d-flex flex-column gap-2 mb-3" style="max-height:320px;overflow-y:auto;">
+                  ${items.map(a => {
+                    const cd = getLiveCooldownState(a.realCooldown);
+                    const canGo = a.realAllowed && !cd.active;
+                    const btnTxt = !a.realAllowed
+                      ? '🔒 ครูยังไม่เปิดสอบจริง'
+                      : (cd.active
+                          ? `⏳ รออีก ${formatCooldownCountdown(cd.remainingSec)}`
+                          : (a.remedialMode ? `🔄 เข้าสอบแก้ตัว ครั้งที่ ${a.remedialAttemptNo} →` : `🎯 เข้าสอบจริงครั้งที่ 2 →`));
+                    return `
+                      <div class="p-3 rounded-3 border" style="background:rgba(255,255,255,0.88);">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+                          <strong style="color:var(--navy);">${esc(a.name)}</strong>
+                          <span class="badge badge-soft-danger">${a.earned}/${a.totalMax} (${a.percent}%)</span>
+                        </div>
+                        <div class="small text-muted mb-2">
+                          เกณฑ์ผ่าน 60% = <strong>${a.cap60} คะแนน</strong> • ${a.remedialMode ? `<span style="color:#b45309;font-weight:600;">โหมดสอบแก้ตัว ครั้งที่ ${a.remedialAttemptNo}</span>` : `สอบจริงแล้ว ${a.realUsed}/2 ครั้ง`}
+                        </div>
+                        <button type="button" class="btn btn-sm ${canGo ? 'btn-navy' : 'btn-outline-secondary'} w-100 fw-semibold" ${!canGo ? 'disabled' : ''} onclick="app.remedialPopup=null; app.remedialPopupDismissed=true; requestStartExam('${esc(a.code)}', 'real');">
+                          ${btnTxt}
+                        </button>
+                      </div>`;
+                  }).join('')}
+                </div>
+                <div class="d-flex gap-2">
+                  <button type="button" class="btn btn-outline-navy btn-sm flex-fill fw-semibold" onclick="app.remedialPopup=null; app.remedialPopupDismissed=true; app.activeTab='exams'; render();">ไปที่ศูนย์การสอบ</button>
+                  <button type="button" class="btn btn-outline-secondary btn-sm flex-fill" onclick="app.remedialPopup=null; app.remedialPopupDismissed=true; render();">รับทราบ</button>
                 </div>
               </div>
             </div>
