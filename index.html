@@ -694,6 +694,29 @@
       background: rgba(255, 255, 255, 0.78);
       cursor: pointer; font-size: 0.83rem;
     }
+    @media print { #thawatchaiPortalPill { display: none !important; } }
+    #thawatchaiPortalPill {
+      position: fixed; left: 12px; bottom: 78px; z-index: 1050;
+      display: inline-flex; align-items: center; gap: 6px;
+      background: rgba(12, 44, 29, 0.94); color: #F7D577;
+      border: 1px solid rgba(247, 213, 119, 0.45); border-radius: 999px;
+      padding: 5px 10px 5px 12px; box-shadow: 0 6px 20px rgba(12, 44, 29, 0.25);
+      font-family: "Sarabun", system-ui, sans-serif; font-size: 12.5px; line-height: 1.2;
+      backdrop-filter: blur(8px);
+    }
+    @media (min-width: 992px) { #thawatchaiPortalPill { left: 16px; bottom: 16px; } }
+    #thawatchaiPortalPill a {
+      color: #F7D577; text-decoration: none; font-weight: 600;
+      display: inline-flex; align-items: center; gap: 5px;
+    }
+    #thawatchaiPortalPill a:hover { color: #FFFFFF; }
+    #thawatchaiPortalPill button.pill-close {
+      border: 0; background: rgba(255,255,255,0.14); color: #FFFFFF;
+      width: 20px; height: 20px; border-radius: 50%; font-size: 12px; line-height: 1;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+      padding: 0; margin-left: 2px;
+    }
+    #thawatchaiPortalPill button.pill-close:hover { background: rgba(255,255,255,0.26); }
   </style>
 </head>
 <body>
@@ -998,7 +1021,10 @@
     // =========================================================================
     // 1. Auto-Restore Session on Load + Revoke Link + 3-Step Student Login Flow
     // =========================================================================
-    window.onload = function() {
+    let appBootedOnce = false;
+    function bootAppOnce() {
+      if (appBootedOnce) return;
+      appBootedOnce = true;
       let savedToken = '';
       let savedCourse = '';
       let revokeCode = '';
@@ -1087,7 +1113,11 @@
               render();
             });
         });
-    };
+    }
+    window.onload = bootAppOnce;
+    if (document.readyState === 'complete' || document.readyState === 'interactive') {
+      setTimeout(bootAppOnce, 0);
+    }
 
     function handleStep1Submit(e) {
       e.preventDefault();
@@ -1570,13 +1600,13 @@
           app.initialViewport = { w: w, h: h, outerW: outerW, dpr: dpr };
           return;
         }
-        const isTouchCoarse = Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+        const isMobile = isMobileOrTablet_();
         const sameDpr = Math.abs(dpr - (app.initialViewport.dpr || dpr)) < 0.05;
         const sameOuterW = outerW > 0 && app.initialViewport.outerW > 0 && Math.abs(outerW - app.initialViewport.outerW) <= 40;
         const sidePanelOpened = isSidePanelNarrow_();
         const isTyping = document.activeElement && document.activeElement.tagName === 'TEXTAREA';
-        const shrunkW = sidePanelOpened || (!isTouchCoarse && sameDpr && w < app.initialViewport.w * 0.80);
-        const shrunkH = !isTouchCoarse && !isTyping && sameDpr && h < app.initialViewport.h * 0.72;
+        const shrunkW = sidePanelOpened || (!isMobile && sameDpr && w < app.initialViewport.w * 0.80);
+        const shrunkH = !isMobile && !isTyping && sameDpr && h < app.initialViewport.h * 0.72;
         if (sidePanelOpened || shrunkW || shrunkH) {
           const now = Date.now();
           if (now - app.lastResizeTs >= 1200) {
@@ -1589,7 +1619,7 @@
             render();
           }
         } else {
-          if (isTouchCoarse || !sameDpr || !sameOuterW) {
+          if (isMobile || !sameDpr || !sameOuterW) {
             app.initialViewport = { w: w, h: h, outerW: outerW, dpr: dpr };
           }
           if (app.sidePanelLocked && !isSidePanelNarrow_()) {
@@ -1614,13 +1644,38 @@
       });
     }
 
+    function isMobileOrTablet_() {
+      const ua = String((window.navigator && window.navigator.userAgent) || '');
+      if (/Android|iPhone|iPad|iPod|Mobile/i.test(ua)) return true;
+      if (/Macintosh/i.test(ua) && Number((window.navigator && window.navigator.maxTouchPoints) || 0) > 1) return true;
+      const isCoarse = Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+      if (isCoarse) {
+        const hasFineMouse = Boolean(window.matchMedia && window.matchMedia('(any-pointer: fine)').matches);
+        const isDesktopOs = /Windows NT|CrOS|Linux x86_64/i.test(ua);
+        if (!(hasFineMouse && isDesktopOs)) return true;
+      }
+      return false;
+    }
+
     function isSidePanelNarrow_() {
-      const isTouchCoarse = Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
-      if (isTouchCoarse) return false;
+      if (isMobileOrTablet_()) return false;
       const w = window.innerWidth || 0;
+      const h = window.innerHeight || 0;
       const outerW = window.outerWidth || 0;
+      const outerH = window.outerHeight || 0;
       const dpr = window.devicePixelRatio || 1;
-      if (outerW >= 760 && w > 0 && (outerW - w) >= 250) return true;
+      if (outerW >= 760 && w > 0) {
+        let effW = w;
+        if (window.top === window.self && outerH >= 400 && h >= 220) {
+          const rawZoom = (outerH - 94) / h;
+          if (rawZoom >= 0.45 && rawZoom < 0.96) {
+            effW = Math.round(w * rawZoom);
+          } else if (rawZoom > 1.06 && h >= outerH * 0.60 && dpr >= 1.15) {
+            effW = Math.round(w * Math.min(rawZoom, 1.55));
+          }
+        }
+        if ((outerW - effW) >= 240) return true;
+      }
       if (app.examActive && app.initialViewport && app.initialViewport.w > 0) {
         const sameDpr = Math.abs(dpr - (app.initialViewport.dpr || dpr)) < 0.05;
         const sameOuterW = outerW > 0 && app.initialViewport.outerW > 0 && Math.abs(outerW - app.initialViewport.outerW) <= 40;
@@ -6285,6 +6340,19 @@
       `;
     }
 
+    function renderPortalPill_() {
+      if (app.portalPillClosed || app.examSession) return '';
+      let isCmsPath = false;
+      try {
+        isCmsPath = String((window.location && window.location.pathname) || '').indexOf('/cms') === 0;
+      } catch (e) {}
+      if (!isCmsPath) return '';
+      return '<div id="thawatchaiPortalPill" role="navigation" aria-label="กลับหน้าพอร์ทัลหลัก">'
+        + '<a href="https://thawatsangk-tech.github.io/" title="กลับสู่หน้าเว็บหลัก ครูธวัชชัย สังข์เทวฤทธิ์">← พอร์ทัลหลัก</a>'
+        + '<button type="button" class="pill-close" title="ซ่อนแถบนี้" aria-label="ซ่อนแถบนี้" onclick="app.portalPillClosed=true; render();">✕</button>'
+        + '</div>';
+    }
+
     function render() {
       const cm = getCurrentCourseMeta();
       if (cm && cm.courseCode) {
@@ -6301,7 +6369,7 @@
       } else {
         view = renderMainShell();
       }
-      root.innerHTML = view + renderOverlays();
+      root.innerHTML = view + renderOverlays() + renderPortalPill_();
       syncCooldownTicker();
     }
   </script>
